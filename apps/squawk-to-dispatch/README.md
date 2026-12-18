@@ -6,7 +6,7 @@ Squawk to Dispatch lets a night-shift maintenance controller open a pilot's "lan
 
 **Is software deciding whether a plane can fly?** No. It counts the days and checks the airline's approved list of what may be broken. The licensed person decides and signs. Atlassian's AI assistant, Rovo, only quotes that check and can't change a plane's status.
 
-![The Fleet board after the controller moves the 6 a.m. night run from the red plane to a green one](docs/img/hero.png)
+![The Fleet Dispatch Board for a sample cargo airline: N214QX is red, not released because a deferral expired; four planes are amber with their deadlines; three are green and can fly.](docs/img/hero.png)
 
 ## The loop
 1. A pilot reports a defect (a Jira or Jira Service Management issue naming the plane).
