@@ -1,0 +1,209 @@
+/* global document */
+import { invoke, view, router } from "@forge/bridge";
+import "./style.css";
+import { createWatcher } from "./watch.js";
+
+let mode = "issue"; // "issue" (panel in an issue) or "page" (full page for request #1)
+const call = (name, extra) => invoke(name, { ...(mode === "page" ? { issueKey: "first" } : {}), ...(extra || {}) });
+
+const root = document.querySelector("#app");
+
+/** Create an element. Text is always set as text, never as HTML. */
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "disabled") el.disabled = true;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid !== undefined && kid !== null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+function mount(...nodes) { root.replaceChildren(...nodes.flat().filter(Boolean)); }
+const skeleton = () => [h("div", { class: "skel" }), h("div", { class: "skel" }), h("div", { class: "skel" })];
+const errorBox = (message, retry) => h("div", { class: "banner red", role: "alert" }, h("strong", {}, "Something went wrong"), message, retry ? h("div", { class: "actions" }, h("button", { onclick: retry }, "Retry")) : null);
+
+function diffList(changes) {
+  return h("ul", { class: "diff" }, changes.map((c) => h("li", {}, `${c.label}: `, h("span", { class: "from" }, c.from), " \u2192 ", h("strong", {}, c.to))));
+}
+
+// ---------------------------------------------------------------- packet panel
+const state = { packet: null, stale: null, note: "", busy: false, justification: "", phone: false };
+const watcher = createWatcher({ doc: document, invoke: (n) => call(n), getShown: () => state.packet, reload: () => loadPacket(), now: () => performance.now(), setTimer: (fn, ms) => setInterval(fn, ms), clearTimer: (t) => clearInterval(t) });
+globalThis.addEventListener("focus", () => watcher.onVisible());
+
+async function loadPacket() {
+  mount(h("h1", {}, "Approval packet"), skeleton());
+  try {
+    const result = await call("saa.packet");
+    if (!result.ok) {
+      state.packet = null;
+      if (result.code === "UNTRACKED") { mount(h("h1", {}, "Approval packet"), h("p", { class: "muted" }, "This request type isn't tracked. Ask your admin to set up the demo site or add material fields.")); return; }
+      mount(h("h1", {}, "Approval packet"), errorBox(result.message || "Could not load the packet.", loadPacket));
+      return;
+    }
+    state.packet = result;
+    state.stale = null;
+    state.note = "";
+    renderPacket();
+    schedulePolling();
+  } catch {
+    mount(h("h1", {}, "Approval packet"), errorBox("Could not reach the app.", loadPacket));
+  }
+}
+
+const schedulePolling = () => watcher.start();
+
+function row(label, value) { return h("tr", {}, h("th", { scope: "row" }, label), h("td", {}, value)); }
+
+function renderPacket() {
+  const p = state.packet;
+  const parts = [h("h1", {}, mode === "page" ? `Approval packet for ${p.issueKey}` : "Approval packet"), h("p", { class: "muted sub" }, "Exactly what you are approving. ", h("span", { class: "chip", title: `Packet ${p.hash12}` }, "Sealed copy"))];
+
+  if (p.voided) {
+    parts.push(h("div", { class: "banner red", role: "alert" }, h("strong", {}, "Approval voided"), "It was voided because something changed after it was approved:", diffList(p.voided.changes), h("div", {}, "A new approval is waiting for you. Check the new details with the vendor before you decide.")));
+  }
+  if (state.stale) {
+    parts.push(h("div", { class: "banner red", role: "alert" }, h("strong", {}, "Changed while you were reading"), "Nothing was recorded. What changed:", diffList(state.stale),
+      h("div", { class: "actions" }, h("button", { class: "primary", onclick: loadPacket }, "Re-read the request"))));
+  }
+  if (p.status === "Ready to pay") {
+    parts.push(h("div", { class: "banner green" }, h("strong", {}, `Approved. ${p.status}.`), "If the amount or the vendor's bank account changes, this approval is voided and comes back to you."));
+  } else if (p.declined) {
+    parts.push(h("div", { class: "banner green" }, h("strong", {}, "Declined"), "The money never moved."));
+  } else if (p.status !== "Waiting for approval" && p.status) {
+    parts.push(h("div", { class: "banner blue" }, h("strong", {}, p.status), p.status === "Resolved" ? "This request was declined or closed. The money did not move." : "Nothing is waiting on you."));
+  }
+
+  const v = p.vendor;
+  const table = h("table", { "aria-label": "Approval packet" },
+    h("tbody", {}, p.fields.map((f) => row(f.label, f.value)),
+      v ? row("Vendor", `${v.name} (${v.vendorId})`) : row("Vendor", "No vendor record"),
+      v ? row("Vendor bank account", v.bankMask) : null,
+      v ? row("Payment terms", v.terms) : null,
+      row("Attachments", p.attachments.length ? p.attachments.map((a) => `${a.name} (${Math.round(a.size / 1024)} KB)`).join(", ") : "None")));
+  parts.push(table);
+  const redShown = Boolean(p.voided || state.stale);
+  const notes = p.notes.filter((n) => !(redShown && n.startsWith("Changed since")));
+  if (notes.length) parts.push(h("div", { class: "banner amber" }, h("strong", {}, "Worth a look"), h("ul", { class: "diff" }, notes.map((n) => h("li", {}, n)))));
+  if (p.overLimit) parts.push(h("div", { class: "banner amber" }, `Exceeds your limit ($${p.authority.toLocaleString("en-US")}). You can decline, not approve.`));
+
+  if (p.status === "Waiting for approval") {
+    if (p.canDecide) {
+      const why = h("textarea", { id: "why", "aria-label": "Why are you deciding this?", placeholder: "Why? (at least 10 characters)", oninput: (e) => { state.justification = e.target.value; update(); } });
+      why.value = state.justification;
+      const approve = h("button", { class: "primary", id: "approve", onclick: () => decide("approve") }, "Approve");
+      const decline = h("button", { class: "danger", id: "decline", onclick: () => decide("decline") }, "Decline");
+      const re = p.reapproval;
+      const needPhone = Boolean(re && re.bankChanged);
+      const blocked = re && re.blockedReason ? re.blockedReason : "";
+      const update = () => { const ok = state.justification.trim().length >= 10 && !state.busy; approve.disabled = !ok || p.overLimit || Boolean(blocked) || (needPhone && !state.phone); decline.disabled = !ok; };
+      update();
+      const phone = needPhone ? h("label", { class: "check", for: "phone" }, h("input", { type: "checkbox", id: "phone", checked: state.phone, onchange: (e) => { state.phone = e.target.checked; update(); } }), " I confirmed the new account by calling the vendor on a number we already had, not one from the email.") : null;
+      if (blocked) parts.push(h("div", { class: "banner amber", role: "status" }, blocked));
+      parts.push(h("label", { for: "why" }, "Your reason"), why, phone, h("div", { class: "actions" }, approve, decline));
+      if (state.note) parts.push(h("div", { class: "banner red", role: "alert" }, state.note));
+    } else {
+      parts.push(h("p", { class: "muted" }, p.cannotDecideReason || ""));
+    }
+  }
+  if (p.status === "Ready to pay" || p.status === "Waiting for approval") parts.push(h("div", { class: "live" }, h("span", { class: "dot" }), "Watching this request while the tab is open"));
+  const shownHistory = (p.receipts || []).filter((r) => ["APPROVED", "DECLINED", "VOID", "STALE_REJECTED"].includes(r.event));
+  if (shownHistory.length) {
+    const names = { APPROVED: "Approved", DECLINED: "Declined", VOID: "Approval voided", STALE_REJECTED: "Click refused, the request had changed" };
+    parts.push(h("h2", {}, "History"), h("ul", { class: "diff" }, shownHistory.map((r) => h("li", {}, `${names[r.event]}`, r.note ? ` ("${r.note}")` : "", r.phoneChecked ? " Phoned the vendor on a number we already had." : ""))));
+  }
+  if (mode === "page") parts.push(h("div", { id: "vendors" }));
+  mount(parts);
+  if (mode === "page") renderVendors();
+}
+
+let vendorNote = "";
+async function renderVendors() {
+  let res;
+  try { res = await invoke("saa.vendors.list"); } catch { return; }
+  const box = root.querySelector("#vendors");
+  if (!box || res.mode !== "local") return;
+  box.replaceChildren();
+  const msg = h("p", { class: "muted", role: "status" }, vendorNote);
+  box.append(h("h2", {}, "Vendor list"), h("p", { class: "muted" }, "This site does not have Assets access, so the demo keeps its vendors here. Change a vendor's bank account below; an approved request that uses it is voided within seconds."),
+    h("table", { "aria-label": "Vendor list" }, h("tbody", {}, res.vendors.map((v) => {
+      const input = h("input", { type: "text", "aria-label": `New bank account for ${v.name}`, placeholder: "New account number", autocomplete: "off" });
+      const save = h("button", { onclick: async () => { save.disabled = true; msg.textContent = "Saving..."; try { const r = await invoke("saa.vendors.save", { key: v.key, bank: input.value }); msg.textContent = r.ok ? `Saved. ${v.name} now has a new bank account.` : r.message; if (r.ok) { vendorNote = msg.textContent; renderVendors(); } } catch { msg.textContent = "Could not save. Try again."; } save.disabled = false; } }, "Save");
+      return h("tr", {}, h("th", { scope: "row" }, `${v.name} (${v.vendorId})`), h("td", {}, `Bank account ${v.bankMask}`), h("td", {}, input, " ", save));
+    }))), msg);
+}
+
+async function decide(decision) {
+  state.busy = true; state.note = "";
+  const buttons = root.querySelectorAll("button");
+  buttons.forEach((b) => { b.disabled = true; });
+  try {
+    const r = await call("saa.decide", { decision, hash: state.packet.hash, justification: state.justification, phoneCheck: state.phone });
+    state.busy = false;
+    if (r.ok) { state.justification = ""; state.phone = false; await loadPacket(); return; }
+    if (r.code === "STALE") { state.stale = r.changes && r.changes.length ? r.changes : [{ label: "Request", from: "what you saw", to: "what it is now" }]; renderPacket(); return; }
+    state.note = r.message || "That did not work.";
+    renderPacket();
+  } catch {
+    state.busy = false;
+    state.note = "Your decision was not recorded. Try again.";
+    renderPacket();
+  }
+}
+
+// ---------------------------------------------------------------- admin page (demo site setup)
+async function renderAdmin() {
+  mount(h("h1", {}, "Signed As Seen"), skeleton());
+  let s;
+  try { s = await invoke("saa.seed.status"); } catch { mount(h("h1", {}, "Signed As Seen"), errorBox("Could not reach the app.", renderAdmin)); return; }
+  if (s.forbidden) { mount(h("h1", {}, "Signed As Seen"), h("p", { class: "muted" }, "Only a Jira site admin can set up the demo site.")); return; }
+  const head = [h("h1", {}, "Signed As Seen"), h("p", { class: "muted sub" }, "Your approval only counts for what you saw. If the amount or the vendor's bank account changes, the approval is voided and comes back to you, and Mark paid is refused until it does.")];
+  if (s.state === "done") {
+    mount(head, h("div", { class: "banner green" }, h("strong", {}, "Demo site is ready"), s.vendorMode === "local" ? "Five purchase requests, and a vendor list on the request page (this site does not allow the Assets API)." : "Five purchase requests and a vendor list in Assets, Jira's asset database."),
+      h("div", { class: "actions" }, h("button", { class: "primary", id: "open", onclick: () => router.navigate({ target: "module", moduleKey: "saa-page" }) }, "Open request #1")),
+      h("details", { class: "more" }, h("summary", {}, "More"), h("p", {}, h("button", { class: "link", onclick: reset }, "Reset demo data"))));
+    return;
+  }
+  if (s.state === "failed") {
+    mount(head, h("div", { class: "banner red", role: "alert" }, h("strong", {}, "Setup did not finish"), s.error || "A step failed."), h("div", { class: "actions" }, h("button", { class: "primary", onclick: runSeed }, "Resume setup")),
+      h("details", { class: "more" }, h("summary", {}, "More"), h("p", {}, h("button", { class: "link", onclick: reset }, "Reset demo data"))));
+    return;
+  }
+  mount(head, h("h2", {}, "Set up demo site"),
+    h("p", {}, "Creates a Finance Requests project with five purchase requests waiting for your approval, and a vendor list (in Assets when your site allows it). Takes about a minute."),
+    h("div", { class: "actions" }, h("button", { class: "primary", id: "seed", onclick: runSeed }, "Set up demo site")));
+}
+
+async function runSeed() {
+  const bar = h("i", { style: "width:4%" });
+  const label = h("p", { class: "muted" }, "Starting...");
+  mount(h("h1", {}, "Signed As Seen"), h("h2", {}, "Setting up the demo site"), h("div", { class: "bar", role: "progressbar" }, bar), label);
+  const names = { preflight: "Checking your site", project: "Creating the project", fields: "Adding request fields", screens: "Placing the fields", workflow: "Wiring approvals", assets: "Adding vendors to Assets", config: "Saving settings", requests: "Creating the five requests" };
+  for (let i = 0; i < 12; i += 1) {
+    let s;
+    try { s = await invoke("saa.seed.step"); } catch { mount(h("h1", {}, "Signed As Seen"), errorBox("Lost connection. Your progress is saved.", renderAdmin)); return; }
+    bar.style.width = `${Math.max(4, Math.round((s.done / s.total) * 100))}%`;
+    label.textContent = names[s.step] ? `${names[s.step]}...` : "Working...";
+    if (s.state === "done" || s.state === "failed") break;
+  }
+  await renderAdmin();
+}
+
+async function reset() {
+  mount(h("h1", {}, "Signed As Seen"), h("p", { class: "muted" }, "Resetting the demo data..."));
+  try { await invoke("saa.seed.reset"); } catch { /* reported by status below */ }
+  await renderAdmin();
+}
+
+// ---------------------------------------------------------------- boot
+(async () => {
+  try { await view.theme.enable(); } catch { /* light fallback */ }
+  let kind = "";
+  try { const ctx = await view.getContext(); kind = ctx.moduleKey || ""; } catch { /* below */ }
+  if (kind.endsWith("-context") || kind.includes("admin")) document.body.classList.add("in-panel");
+  if (kind.includes("admin")) await renderAdmin();
+  else { mode = kind.includes("page") ? "page" : "issue"; await loadPacket(); }
+})();

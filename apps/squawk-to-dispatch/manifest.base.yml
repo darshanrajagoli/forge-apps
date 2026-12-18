@@ -1,0 +1,43 @@
+app:
+  package:
+    bundler: manual@2026
+    path: build
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+
+modules:
+  jira:globalPage:
+    - key: fleet-board
+      title: Fleet Dispatch Board
+      resource: ui
+      resolver:
+        function: resolver
+  jira:issuePanel:
+    - key: squawk-panel
+      title: Squawk Dispatch
+      icon: resource:ui;squawk-icon.svg
+      resource: ui
+      resolver:
+        function: resolver
+  jira:adminPage:
+    - key: sqd-admin
+      title: Squawk to Dispatch
+      resource: ui
+      resolver:
+        function: resolver
+  trigger:
+    - key: issue-trigger
+      function: on-issue
+      events:
+        - avi:jira:created:issue
+      filter:
+        ignoreSelf: true
+resources:
+  - key: ui
+    path: static/ui/dist
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work

@@ -1,0 +1,7 @@
+modules:
+  function:
+    - key: smokeHook
+      handler: smoke-hook.run
+  webtrigger:
+    - key: smoke-hook
+      function: smokeHook

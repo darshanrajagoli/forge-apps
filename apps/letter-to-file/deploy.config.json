@@ -1,0 +1,9 @@
+{
+  "judge": {
+    "appId": "ari:cloud:ecosystem::app/98c6733c-37e1-44ea-b25b-c7674d81dbb3"
+  },
+  "sites": {
+    "dev": "https://your-dev-site.atlassian.net",
+    "judgeSim": "https://your-test-site.atlassian.net"
+  }
+}

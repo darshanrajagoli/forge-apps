@@ -1,0 +1,25 @@
+Your approval only counts for what you saw. If the amount or the vendor's bank account changes, the approval is voided and comes back to you, and "Mark paid" is refused until it does.
+
+You approve a $4,800 laptop order from a vendor you have used for years. Before it is paid, someone changes the amount to $48,000, or changes the vendor's bank account to a stranger's. Jira still shows your name next to "Approved".
+
+The FBI's 2025 Internet Crime Report lists $3,046,598,558 in reported losses from business email compromise, a scam aimed at companies that pay suppliers (page 26; the exact quote is in docs/CLAIMS.md).
+
+Doesn't Jira already lock approved requests? It does, but only after you approve. It cannot stop an edit made while you are reading, and it cannot see the vendor's bank account in Assets, Jira's asset list. Payments teams confirm bank changes by calling the vendor. Keep doing that. Signed As Seen protects the other signature, the manager's: their yes never outlives a change they didn't see.
+
+<!-- hero image goes here: docs/img/hero.png, the red "Changed while you were reading" banner with Amount (USD): $4,800 → $48,000 -->
+
+## Try it (about 1 minute)
+Needs Jira Service Management and a site admin account. Assets is optional: if your site allows the Assets API the vendors live in Assets. If not (for example on a Free plan) the demo keeps them in a Vendor list on the same page.
+1. Jira settings > Apps > Signed As Seen > **Set up demo site**. When it finishes, click **Open request #1**. It opens a full page with request #1 laid out for approval.
+2. In a second tab edit **SAA Amount (USD)** to 48000. In the first tab type a reason and click Approve. The click is refused and the page shows "Amount (USD): $4,800 → $48,000". Set the amount back to 4800, click **Re-read the request**, and approve. The page reads "Approved. Ready to pay."
+3. Keep that tab visible. With Assets: in Assets, Signed As Seen Vendors, change Northwind Traders' bank account. Without Assets: use the Vendor list under the request on the same page. Within about 10 seconds the page turns red, "Approval voided", and a new approval waits for you.
+4. Decline it. The page reads "Declined. The money never moved." **Reset demo data** on the admin page starts over.
+
+## Technical implementation
+- The approver sees a sealed copy of the request and the vendor's record. The click is checked against the live request, then Jira's own approval is made as the signed-in user. The app cannot approve for anyone.
+- After approval the app re-checks on every edit to the request, every 5 seconds while the page is visible, and every 5 minutes for vendor changes it was not told about. Any change voids the approval and creates a new one.
+- Bank accounts are stored only as a keyed hash plus the last 4 digits, on both the Assets path and the Vendor list path.
+- Data is in Forge storage. No external services, no AI.
+- Measured on six ways a request can change after you looked: Jira's lock stops three of them. Signed As Seen catches two of those three in the browser and the third provisionally. See docs/LOCK_MATRIX.md and docs/CLAIMS.md.
+- "Mark paid" is refused if the approval no longer matches what the approver saw (a workflow validator the demo setup attaches itself). After a change, the person who made it cannot give the new approval, and after a bank account change the approver ticks that they phoned the vendor on a number we already had.
+- Not built yet: MCP tools, attachments, receipt export. Today it watches the demo project it sets up.

@@ -1,0 +1,12 @@
+{
+  "issue": "FIN-1",
+  "requestTypeId": "purchase",
+  "fields": [
+    { "key": "customfield_amount", "label": "Amount (USD)", "type": "number", "value": 4800 },
+    { "key": "summary", "label": "Summary", "type": "text", "value": "  4 x 14\" laptops  " }
+  ],
+  "assets": [
+    { "objectKey": "VEN-1", "attrs": { "Legal name": { "value": "Northwind Traders" }, "Bank account": { "value": "00114417", "sensitive": true } } }
+  ],
+  "attachments": [ { "id": "10042", "name": "quote.pdf", "size": 182340, "sha256": null } ]
+}

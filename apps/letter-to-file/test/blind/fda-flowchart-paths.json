@@ -1,0 +1,247 @@
+{
+  "source": "https://www.fda.gov/media/99785/download",
+  "flowchart": {
+    "1": {
+      "text": "Is the change made solely to strengthen cybersecurity and does not have any other impact on the software or device?",
+      "yes": "document",
+      "no": "2"
+    },
+    "2": {
+      "text": "Is the change made solely to return the system into specification of the most recently cleared device?",
+      "yes": "document",
+      "no": "3a"
+    },
+    "3a": {
+      "text": "Does the change introduce a new risk or modify an existing risk that could result in significant harm and that is not effectively mitigated in the most recently cleared device?",
+      "yes": "new_510k",
+      "no": "3b"
+    },
+    "3b": {
+      "text": "Does the change create or necessitate a new risk control measure or a modification of an existing risk control measure for a hazardous situation that could result in significant harm?",
+      "yes": "new_510k",
+      "no": "4"
+    },
+    "4": {
+      "text": "Could the change significantly affect clinical functionality or performance specifications that are directly associated with the intended use of the device?",
+      "yes": "new_510k",
+      "no": "Section VI"
+    },
+    "Section VI": {
+      "text": "Evaluate additional software factors that may affect the decision to file. See section VI for examples.",
+      "yes": "new_510k",
+      "no": "document",
+      "note": "Figure 1 hexagon has no yes/no labels: one arrow to Document, one to New 510(k); text says if Section VI factors are not relevant, document. In the figure 3a and 3b share one box (either yes -> New 510(k); 3a no -> 3b per Section V text; 3b no -> 4). Section VI is not a numbered question."
+    }
+  },
+  "examples": [
+    {
+      "id": "A-1.1",
+      "fda_conclusion": "Outcome: Document the change to file.",
+      "path": [
+        {
+          "q": "1",
+          "answer": "yes",
+          "quote": "The change is made solely to address cybersecurity vulnerabilities or to strengthen cybersecurity. The manufacturer's analysis determined that the change does not impact any other aspects of the software or device."
+        }
+      ]
+    },
+    {
+      "id": "A-1.2",
+      "fda_conclusion": "Outcome: Document the change to file.",
+      "path": [
+        {
+          "q": "1",
+          "answer": "yes",
+          "quote": "The change is made to restrict user/customer access to appropriate levels and provide protection to the device configuration information, in order to strengthen the cybersecurity of the device. The manufacturer's analysis determined that the change does not have any other impact on the software or the device."
+        }
+      ]
+    },
+    {
+      "id": "A-2.1",
+      "fda_conclusion": "Outcome: Document the change to file.",
+      "path": [
+        {
+          "q": "2",
+          "answer": "yes",
+          "quote": "The software change disallowed use of the specific invalid character in Specimen IDs as defined in the instrument host interface specification. The original specification indicated how all illegal characters were to be handled. The existing device handled all but one as indicated in the specification. The change is made solely to ensure the software meets the original specification."
+        }
+      ]
+    },
+    {
+      "id": "A-2.2",
+      "fda_conclusion": "Outcome: Document the change to file.",
+      "path": [
+        {
+          "q": "2",
+          "answer": "yes",
+          "quote": "The software change is implemented solely to return the system into specification of the most recently cleared device regarding DICOM conformance (send and retrieve) by automatically opening prior studies as expected in a routing reading workflow."
+        }
+      ]
+    },
+    {
+      "id": "A-2.3",
+      "fda_conclusion": "Outcome: Document the change to file.",
+      "path": [
+        {
+          "q": "2",
+          "answer": "yes",
+          "quote": "The change is to correct the software error to change the bottle size parameter back to the specified bottle size to bring system back into specification."
+        }
+      ]
+    },
+    {
+      "id": "A-2.4",
+      "fda_conclusion": "Outcome: Document the change to file.",
+      "path": [
+        {
+          "q": "2",
+          "answer": "yes",
+          "quote": "The change was only to address a software anomaly and was not a change in specification or functionality of the most recently cleared device."
+        }
+      ]
+    },
+    {
+      "id": "A-3.1",
+      "fda_conclusion": "Outcome: Submit the change in a new 510(k).",
+      "path": [
+        {
+          "q": "3a",
+          "answer": "yes",
+          "quote": "The hazardous situation most commonly associated with quantitative diagnostic parameters is the risk of incorrect or confusing information to the physician leading to a misdiagnosis, which could result in significant harm. While the causes of incorrect information for SEF and PP would be included in the original risk files, aEEG introduces a new cause related to an error in the aEEG calculation. Submission of a new 510(k) is required because the new cause is not effectively mitigated in the most recently cleared device and the hazardous situation, as discussed above, could result in significant harm."
+        }
+      ]
+    },
+    {
+      "id": "A-3.4",
+      "fda_conclusion": "Outcome: Submit the change in a new 510(k).",
+      "path": [
+        {
+          "q": "3a",
+          "answer": "yes",
+          "quote": "This feature introduces new risks based on the new programming mode that could cause significant harm as a result of energy transfer to the patient."
+        }
+      ]
+    },
+    {
+      "id": "A-3.5",
+      "fda_conclusion": "Outcome: Submit the change in a new 510(k).",
+      "path": [
+        {
+          "q": "3a",
+          "answer": "yes",
+          "quote": "The change introduces new hazardous situations associated with interoperability. This change introduces a new hazardous situation as a result of the optical module not recognizing the new catheter and therefore not providing the correct laser settings, which could result in significant harm."
+        }
+      ]
+    },
+    {
+      "id": "A-4.1",
+      "fda_conclusion": "Outcome: Submit the change in a new 510(k).",
+      "path": [
+        {
+          "q": "3b",
+          "answer": "yes",
+          "quote": "The modified threshold values do not meet the specification for overall tip movement, which was required in the most recently cleared device to effectively mitigate the hazardous situation that could result in significant harm. Thus, the change necessitated modification of an existing risk control in the most recently cleared device and submission of a new 510(k) is required."
+        }
+      ]
+    },
+    {
+      "id": "A-4.3",
+      "fda_conclusion": "Outcome: Submit the change in a new 510(k).",
+      "path": [
+        {
+          "q": "3b",
+          "answer": "yes",
+          "quote": "This software change modifies the risk control that identifies invalid characters by automating a previously manual process. If the invalid characters are not identified appropriately, then patient laboratory test results could be lost or replaced by incorrect results. Loss or replacement of results could influence treatment decisions, which could cause significant harm."
+        }
+      ]
+    },
+    {
+      "id": "A-4.5",
+      "fda_conclusion": "Outcome: Submit the change in a new 510(k).",
+      "path": [
+        {
+          "q": "3b",
+          "answer": "yes",
+          "quote": "The change modifies the risk control, i.e., the alarm, which is already present for occlusion. This risk control is necessary to improve safety by effectively mitigating specific occlusion events that could result in significant harm if not resolved correctly."
+        }
+      ]
+    },
+    {
+      "id": "A-5.1",
+      "fda_conclusion": "Outcome: Submit the change in a new 510(k).",
+      "path": [
+        {
+          "q": "4",
+          "answer": "yes",
+          "quote": "The change is to increase the throughput performance specification, but has a significant impact on the performance of the device. There is a shorter reaction incubation time and therefore a potential significant impact on diagnostic utility and effectiveness."
+        }
+      ]
+    },
+    {
+      "id": "A-5.2",
+      "fda_conclusion": "Outcome: If the factors identified in Section VI are not relevant for this change, document the change to file.",
+      "path": [
+        {
+          "q": "4",
+          "answer": "no",
+          "quote": "The modifications do not impact assay performance as it relates to intended use. Improvement resulted from technical analysis of the sample delivery algorithm to optimize timing and remove unnecessary timing delays."
+        }
+      ]
+    },
+    {
+      "id": "A-5.3",
+      "fda_conclusion": "Outcome: If the factors identified in Section VI are not relevant for this change, document the change to file.",
+      "path": [
+        {
+          "q": "4",
+          "answer": "no",
+          "quote": "The change does not significantly impact functionality or performance specifications that are directly associated with the intended use of the device. Having more images in the window allows for the physician to review more images without increasing software loading time."
+        }
+      ]
+    },
+    {
+      "id": "A-5.4",
+      "fda_conclusion": "Outcome: If the factors identified in Section VI are not relevant for this change, document the change to file.",
+      "path": [
+        {
+          "q": "4",
+          "answer": "no",
+          "quote": "The clinical functionality is not affected. The software modification allows for successful integration of this version of the sensor."
+        }
+      ]
+    },
+    {
+      "id": "A-5.5",
+      "fda_conclusion": "Outcome: If the factors identified in Section VI are not relevant for this change, document the change to file.",
+      "path": [
+        {
+          "q": "4",
+          "answer": "no",
+          "quote": "Since the information was previously displayed, the change has no significant effect on the functionality or the performance of the device."
+        }
+      ]
+    },
+    {
+      "id": "A-5.6",
+      "fda_conclusion": "Outcome: Submit the change in a new 510(k).",
+      "path": [
+        {
+          "q": "4",
+          "answer": "yes",
+          "quote": "The modification has direct impact on diagnostic performance of the device in that the performance of the arrhythmia detection was changed."
+        }
+      ]
+    },
+    {
+      "id": "A-5.7",
+      "fda_conclusion": "Outcome: If the factors identified in section VI are not relevant for this change, document the change to file.",
+      "path": [
+        {
+          "q": "4",
+          "answer": "no",
+          "quote": "The silencing of a non-critical alarm does not impact the clinical functionality. The criteria for the alarm are unchanged from the most recently cleared device."
+        }
+      ]
+    }
+  ]
+}

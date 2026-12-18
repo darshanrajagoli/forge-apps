@@ -1,0 +1,25 @@
+{
+  "functions": [
+    {
+      "entry": "src/resolvers/index.ts",
+      "out": "build/resolver.js"
+    },
+    {
+      "entry": "src/validator/release-gate.ts",
+      "out": "build/validator.js"
+    },
+    {
+      "entry": "src/actions/index.ts",
+      "out": "build/actions.js"
+    },
+    {
+      "entry": "src/stubs.ts",
+      "out": "build/stubs.js"
+    },
+    {
+      "entry": "src/smoke-hook.ts",
+      "out": "build/smoke-hook.js"
+    }
+  ],
+  "ui": "static/ui/app"
+}

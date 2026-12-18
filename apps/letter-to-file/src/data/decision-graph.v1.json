@@ -1,0 +1,25 @@
+{
+  "graphVersion": "1.0.0",
+  "signoff": { "status": "UNREVIEWED", "reviewer": null, "credentials": null, "date": null, "scope": "Q1-Q4 and Section VI routing and wording, PCCP ruleset, outcome labels" },
+  "entry": { "withPccp": "P1", "withoutPccp": "Q1" },
+  "nodes": {
+    "P1": { "text": "Is the change a modification described in the device's authorized PCCP Description of Modifications?", "yes": "P2", "no": "Q1", "ref": "PCCP guidance; FD&C 515C" },
+    "P2": { "all": "bounds of matched modification", "yes": "OUT:WITHIN_PCCP", "no": "Q1", "text": "Does the change stay within every bound of that modification?" },
+    "Q1": { "text": "Is the change made solely to strengthen cybersecurity and does not have any other impact on the software or device?", "yes": "OUT:CYBERSECURITY_ONLY", "no": "Q2", "ref": "2017 guidance Q1, p.11" },
+    "Q2": { "text": "Is the change made solely to return the system into specification of the most recently cleared device?", "yes": "OUT:LETTER_TO_FILE", "no": "Q3A", "ref": "Q2, p.11" },
+    "Q3A": { "all": ["Q3A.1", "Q3A.2", "Q3A.3"], "text": "Does the change introduce a new risk or modify an existing risk that could result in significant harm and that is not effectively mitigated in the most recently cleared device?", "yes": "OUT:NEEDS_510K", "no": "Q3B", "ref": "Q3a, p.12" },
+    "Q3A.1": { "text": "The change creates a new or modifies a hazard, hazardous situation, or cause in the risk management file." },
+    "Q3A.2": { "text": "The level of harm is serious or more severe (injury or impairment requiring professional medical intervention, permanent impairment, or death), assessed pre-mitigation." },
+    "Q3A.3": { "text": "The hazard, hazardous situation, or cause is not already effectively mitigated in the most recently cleared device." },
+    "Q3B": { "text": "Does the change create or necessitate a new risk control measure or a modification of an existing risk control measure for a hazardous situation that could result in significant harm?", "yes": "OUT:NEEDS_510K", "no": "Q4", "ref": "Q3b, p.13" },
+    "Q4": { "text": "Could the change significantly affect clinical functionality or performance specifications that are directly associated with the intended use of the device?", "yes": "OUT:NEEDS_510K", "no": "SV", "ref": "Q4, p.13" },
+    "SV": { "text": "After checking FDA's additional software factors (Section VI), is a letter to file still right? (YES = none of them calls for a new 510(k)).", "attest": ["Intent not to significantly affect safety or effectiveness", "V&V results routine, no unexpected results", "Assessed separately and in aggregate", "Compared with the most recently cleared device (cumulative)"], "yes": "OUT:LETTER_TO_FILE", "no": "OUT:NEEDS_510K", "ref": "Figure 1 p.10; Sec. IV, VI" }
+  },
+  "outcomes": {
+    "LETTER_TO_FILE": "Letter to file (likely)",
+    "CYBERSECURITY_ONLY": "Letter to file (cybersecurity-only)",
+    "WITHIN_PCCP": "Within PCCP",
+    "NEEDS_510K": "Needs 510(k) review",
+    "INCOMPLETE": "Needs your answers"
+  }
+}

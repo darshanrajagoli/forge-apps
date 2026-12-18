@@ -1,0 +1,32 @@
+{
+  "name": "forge-apps",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.23.4" },
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "build": "pnpm -r --if-present build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check:manifest": "tsx scripts/check-manifest.ts",
+    "app": "tsx scripts/app.ts",
+    "deploy:dev": "tsx scripts/deploy.ts dev",
+    "deploy:judge": "tsx scripts/deploy.ts judge",
+    "deploy:mkt": "tsx scripts/deploy.ts mkt"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^22.19.1",
+    "eslint": "^9.39.1",
+    "eslint-config-prettier": "^10.1.8",
+    "esbuild": "^0.28.2",
+    "globals": "^16.5.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.48.1",
+    "vite": "^7.3.1",
+    "vitest": "^4.0.8"
+  }
+}

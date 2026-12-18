@@ -1,0 +1,100 @@
+import ResolverModule from "@forge/resolver";
+import { decide, getPacket, refresh } from "../app/guard.js";
+import { loadConfig, readLocalVendors, setLocalBank } from "../app/live.js";
+import { forgeDeps } from "../app/platform.js";
+import type { Deps } from "../app/platform.js";
+import { seedReset, seedStatus, seedStep } from "../app/seed.js";
+
+interface Req {
+  payload?: Record<string, unknown>;
+  context: { accountId?: string; extension?: { issue?: { key?: string }; request?: { key?: string } } };
+}
+
+const resolver = new ResolverModule.default();
+
+const issueOf = (req: Req): string => req.context.extension?.issue?.key ?? req.context.extension?.request?.key ?? "";
+
+/** The full-page view has no issue in its context; it shows request #1 of the demo site. */
+async function keyOf(deps: Deps, req: Req): Promise<string> {
+  const fromContext = issueOf(req);
+  if (fromContext !== "") return fromContext;
+  if (req.payload?.issueKey !== "first") return "";
+  return (await seedStatus(deps)).firstIssueKey ?? "";
+}
+
+async function untracked(deps: Deps, key: string): Promise<boolean> {
+  const cfg = await loadConfig(deps);
+  return cfg === undefined || !key.startsWith(`${cfg.projectKey}-`);
+}
+
+async function isAdmin(deps: Deps): Promise<boolean> {
+  const res = await deps.http("user", "GET", "/rest/api/3/mypermissions?permissions=ADMINISTER");
+  return res.ok && res.data?.permissions?.ADMINISTER?.havePermission === true;
+}
+
+resolver.define("saa.packet", async (req: Req) => {
+  const deps = forgeDeps();
+  const key = await keyOf(deps, req);
+  const cfg = await loadConfig(deps);
+  if (cfg === undefined || !key.startsWith(`${cfg.projectKey}-`)) return { ok: false, code: "UNTRACKED", message: "Not tracked." };
+  return getPacket(deps, cfg, key, req.context.accountId ?? "");
+});
+
+resolver.define("saa.decide", async (req: Req) => {
+  const deps = forgeDeps();
+  const key = await keyOf(deps, req);
+  const cfg = await loadConfig(deps);
+  if (cfg === undefined || await untracked(deps, key)) return { ok: false, code: "UNTRACKED", message: "Not tracked." };
+  const p = req.payload ?? {};
+  const decision = p.decision === "decline" ? "decline" : "approve";
+  return decide(deps, cfg, key, { decision, hash: String(p.hash ?? ""), justification: String(p.justification ?? ""), phoneCheck: p.phoneCheck === true }, req.context.accountId ?? "");
+});
+
+resolver.define("saa.refresh", async (req: Req) => {
+  const deps = forgeDeps();
+  const key = await keyOf(deps, req);
+  const cfg = await loadConfig(deps);
+  if (cfg === undefined || await untracked(deps, key)) return { state: "NOT_APPROVED" };
+  return refresh(deps, cfg, key);
+});
+
+resolver.define("saa.seed.status", async () => {
+  const deps = forgeDeps();
+  if (!(await isAdmin(deps))) return { forbidden: true, state: "idle", done: 0, total: 0 };
+  return seedStatus(deps);
+});
+
+resolver.define("saa.seed.step", async (req: Req) => {
+  const deps = forgeDeps();
+  if (!(await isAdmin(deps))) return { forbidden: true, state: "idle", done: 0, total: 0 };
+  return seedStep(deps, req.context.accountId ?? "");
+});
+
+resolver.define("saa.seed.reset", async () => {
+  const deps = forgeDeps();
+  if (!(await isAdmin(deps))) return { ok: false, note: "Admins only." };
+  return seedReset(deps);
+});
+
+/** The vendor list shown on sites where Assets is not available (admins only to change). Bank numbers are never sent back, only the last 4 digits. */
+resolver.define("saa.vendors.list", async () => {
+  const deps = forgeDeps();
+  const cfg = await loadConfig(deps);
+  if (cfg === undefined || cfg.vendorMode !== "local") return { mode: "assets", vendors: [] };
+  const all = await readLocalVendors(deps);
+  return { mode: "local", vendors: Object.entries(all).map(([key, v]) => ({ key, name: v.name, vendorId: v.vendorId, bankMask: `••${v.bankLast4}`, terms: v.terms })) };
+});
+
+resolver.define("saa.vendors.save", async (req: Req) => {
+  const deps = forgeDeps();
+  if (!(await isAdmin(deps))) return { ok: false, message: "Only a Jira site admin can change a vendor." };
+  const cfg = await loadConfig(deps);
+  const key = String(req.payload?.key ?? "");
+  const bank = String(req.payload?.bank ?? "").replace(/\s+/gu, "");
+  if (cfg === undefined || cfg.vendorMode !== "local") return { ok: false, message: "This site keeps vendors in Assets." };
+  if (!/^[0-9A-Za-z-]{6,34}$/u.test(bank)) return { ok: false, message: "Enter the new account number (6 to 34 letters or digits)." };
+  if (!(await setLocalBank(deps, key, bank, req.context.accountId))) return { ok: false, message: "Unknown vendor." };
+  return { ok: true };
+});
+
+export const handler = resolver.getDefinitions();

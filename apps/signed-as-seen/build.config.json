@@ -1,0 +1,22 @@
+{
+  "functions": [
+    {
+      "entry": "src/resolvers/index.ts",
+      "out": "build/resolver.js"
+    },
+    {
+      "entry": "src/stubs.ts",
+      "out": "build/stubs.js"
+    },
+    {
+      "entry": "src/validator/paid-gate.ts",
+      "out": "build/paid-gate.js"
+    },
+    {
+      "entry": "src/smoke-hook.ts",
+      "out": "build/smoke-hook.js",
+      "devOnly": true
+    }
+  ],
+  "ui": "static/ui"
+}

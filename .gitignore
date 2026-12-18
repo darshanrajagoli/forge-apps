@@ -1,0 +1,13 @@
+node_modules/
+build/
+dist/
+!apps/signed-as-seen/static/**
+!apps/squawk-to-dispatch/static/**
+!apps/letter-to-file/static/**
+.forge/
+apps/*/manifest.yml
+.env*
+!.env.example
+*.log
+coverage/
+qa/reports/*.local.md

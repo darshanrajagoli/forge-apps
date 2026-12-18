@@ -1,0 +1,18 @@
+{
+  "name": "@forge-apps/letter-to-file",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm --dir ../.. app letter-to-file build",
+    "test:golden": "vitest run test/golden.test.ts"
+  },
+  "dependencies": {
+    "@forge-core/core-agentkit": "workspace:*",
+    "@forge-core/core-common": "workspace:*",
+    "@forge/api": "8.5.0",
+    "@forge/bridge": "7.3.0",
+    "@forge/kvs": "1.6.5",
+    "@forge/resolver": "2.0.2"
+  }
+}

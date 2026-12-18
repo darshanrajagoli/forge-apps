@@ -1,0 +1,132 @@
+app:
+  package:
+    bundler: manual@2026
+    path: build
+  rovo:
+    tag: ltf
+    description: Checks whether a change in a Jira release likely needs FDA 510(k) review
+    keywords: [fda, 510k, regulatory, medical-device]
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+
+modules:
+  jira:projectPage:
+    - key: ltf-release-view
+      title: Regulatory release view
+      resource: ltf-ui
+      resolver:
+        function: resolver
+  jira:issuePanel:
+    - key: ltf-issue-panel
+      title: Letter to File
+      icon: resource:ltf-ui;ltf-icon.svg
+      resource: ltf-ui
+      resolver:
+        function: resolver
+  jira:adminPage:
+    - key: ltf-admin
+      title: Letter to File
+      resource: ltf-ui
+      resolver:
+        function: resolver
+  jira:workflowValidator:
+    - key: ltf-release-gate
+      name: Letter to File release gate
+      description: Blocks the release until every change in it has a fresh decision from the regulatory lead.
+      function: ltf-validate
+  function:
+    - key: resolver
+      handler: resolver.handler
+    - key: ltf-validate
+      handler: validator.handler
+    - key: check_change-fn
+      handler: actions.check_change
+    - key: list_unassessed-fn
+      handler: actions.list_unassessed
+    - key: explain_decision-fn
+      handler: actions.explain_decision
+    - key: submit_assessment-fn
+      handler: actions.submit_assessment
+    - key: on-issue-event
+      handler: stubs.onIssueEvent
+    - key: seed-consumer
+      handler: stubs.seedConsumer
+      timeoutSeconds: 900
+  trigger:
+    - key: ltf-issue-events
+      function: on-issue-event
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+        - avi:jira:deleted:issue
+        - avi:jira:created:issuelink
+        - avi:jira:deleted:issuelink
+  consumer:
+    - key: core-seed-consumer
+      queue: core-seed
+      function: seed-consumer
+  action:
+    - key: check_change
+      name: Check change
+      description: Return an evidence-backed first look at whether one change likely needs FDA 510(k) review.
+      function: check_change-fn
+      actionVerb: GET
+      inputs:
+        issueKey: { title: "Issue key", description: "Key of a change, a story in it, or a risk linked to it.", type: string, required: true }
+        proposedChange: { title: "Proposed change", description: "Optional what-if text. It is shown as a suggestion and never counts as evidence.", type: string }
+    - key: list_unassessed
+      name: List unassessed
+      description: List the changes that still need a check or a decision.
+      function: list_unassessed-fn
+      actionVerb: GET
+      inputs:
+        version: { title: "Version", description: "Optional release version.", type: string }
+        projectKey: { title: "Project key", description: "Optional Jira project key.", type: string }
+    - key: explain_decision
+      name: Explain decision
+      description: Explain how a change was assessed and which evidence it rests on.
+      function: explain_decision-fn
+      actionVerb: GET
+      inputs:
+        epicKey: { title: "Change key", description: "Jira key of the change.", type: string, required: true }
+    - key: submit_assessment
+      name: Submit assessment
+      description: Call only after the person has seen your answers and you have asked them to confirm; set confirmedByUser true only if they said yes. Submits a proposal with verbatim quotes for the regulatory lead to review. It never accepts or approves anything.
+      function: submit_assessment-fn
+      actionVerb: CREATE
+      inputs:
+        epicKey: { title: "Change key", description: "Jira key of the change.", type: string, required: true }
+        evidenceHash: { title: "Evidence hash", description: "Hash returned by check_change for the evidence you used.", type: string, required: true }
+        matchedModificationId: { title: "Matched modification", description: "Optional id of the agreed change plan item this change belongs to.", type: string }
+        changeSummary: { title: "Change summary", description: "Optional concise summary.", type: string }
+        answersJson: { title: "Answers JSON", description: "The proposed answers to FDA's questions as a JSON list of objects with exactly these fields: nodeId, answer (YES, NO or UNCLEAR), rationale, citations (list of objects with exactly key and quote). Example: [{\"nodeId\":\"Q1\",\"answer\":\"NO\",\"rationale\":\"Not security only.\",\"citations\":[{\"key\":\"GLUCO-26#summary\",\"quote\":\"retraining of the dosing model\"}]}]. check_change returns a ready example.", type: string, required: true }
+        confirmedByUser: { title: "Confirmed by user", description: "Set to true only after the person has seen these answers and said yes. Ask them first.", type: boolean, required: true }
+  rovo:mcp:
+    - key: ltf-mcp
+      name: Letter to File
+      tools: [check_change, list_unassessed, explain_decision, submit_assessment]
+  rovo:agent:
+    - key: ra-copilot
+      name: Regulatory Copilot
+      description: Checks whether changes need FDA review and proposes answers for the regulatory lead to review.
+      prompt: "You are Regulatory Copilot. You help the regulatory lead check changes. You propose; the regulatory lead decides. Use only the evidence provided, and ask the person to confirm before submitting."
+      conversationStarters:
+        - Check GLUCO-27
+        - Which changes in 4.2 still need a decision?
+        - Why was GLUCO-25 a letter to file?
+      actions: [check_change, list_unassessed, explain_decision, submit_assessment]
+
+resources:
+  - key: ltf-ui
+    path: static/ui/app/dist
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - manage:jira-project
+    - manage:jira-configuration
+    - storage:app

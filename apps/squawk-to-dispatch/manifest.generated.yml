@@ -1,0 +1,170 @@
+modules:
+  function:
+    - key: "resolver"
+      handler: resolver.handler
+    - key: "on-issue"
+      handler: trigger.onIssue
+    - key: "plane-status-function"
+      handler: actions.planeStatus
+    - key: "fleet-status-function"
+      handler: actions.fleetStatus
+    - key: "can-dispatch-function"
+      handler: actions.canDispatch
+    - key: "expiries-function"
+      handler: actions.expiries
+    - key: "explain-defer-function"
+      handler: actions.explainDefer
+    - key: "mel-candidates-function"
+      handler: actions.melCandidates
+    - key: "propose-match-function"
+      handler: actions.proposeMatch
+    - key: "draft-deferral-function"
+      handler: actions.draftDeferral
+  action:
+    - key: "plane-status"
+      name: "Aircraft status"
+      description: "Get the release status of one plane: green, amber or red, open deferrals and its next flight. Use for any question about a plane's state."
+      function: "plane-status-function"
+      actionVerb: GET
+      inputs:
+        "tail":
+          title: "Tail number"
+          description: "Aircraft tail number such as N208QX."
+          type: string
+          required: true
+    - key: "fleet-status"
+      name: "Fleet status"
+      description: "List every plane with its green, amber or red status, headline and next flight. Use for 'which planes are available?' or 'is there another aircraft that can take the run?'."
+      function: "fleet-status-function"
+      actionVerb: GET
+      inputs:
+        "greenOnly":
+          title: "Green only"
+          description: "Set true to list only planes with no open deferrals."
+          type: boolean
+    - key: "can-dispatch"
+      name: "Can it fly"
+      description: "Run the deterministic release check for a plane's scheduled next run. Use for every 'can it fly' question, such as the 6 a.m. run, and quote the answer field verbatim. Normally call with the tail only."
+      function: "can-dispatch-function"
+      actionVerb: GET
+      inputs:
+        "tail":
+          title: "Tail number"
+          description: "Aircraft tail number such as N208QX."
+          type: string
+          required: true
+        "departureIso":
+          title: "Departure time"
+          description: "Leave empty to use the plane's scheduled run. Only set to test a different time; bare values are operator local time."
+          type: string
+        "night":
+          title: "Night"
+          description: "Leave empty. The scheduled run already knows if it is a night flight; never infer night from a clock time."
+          type: boolean
+        "ifr":
+          title: "IFR"
+          description: "Leave empty unless the controller explicitly asks for an IFR check."
+          type: boolean
+        "icing":
+          title: "Icing"
+          description: "Leave empty unless the controller explicitly asks for an icing check."
+          type: boolean
+    - key: "expiries"
+      name: "Deferrals expiring soon"
+      description: "List open deferrals whose deadline falls within the next N hours (default 72)."
+      function: "expiries-function"
+      actionVerb: GET
+      inputs:
+        "withinHours":
+          title: "Within hours"
+          description: "Look-ahead window in hours, 1 to 720."
+          type: integer
+    - key: "explain-defer"
+      name: "Explain a deferral"
+      description: "Explain one deferral: category, repair interval, deadline arithmetic and the approved-list conditions."
+      function: "explain-defer-function"
+      actionVerb: GET
+      inputs:
+        "tail":
+          title: "Tail number"
+          description: "Aircraft tail number such as N208QX."
+          type: string
+          required: true
+        "itemId":
+          title: "Item id"
+          description: "Approved-list item id such as 33-01."
+          type: string
+          required: true
+    - key: "mel-candidates"
+      name: "Get approved-list candidates"
+      description: "Get the squawk text and up to 15 approved-list items that might match it, to choose from."
+      function: "mel-candidates-function"
+      actionVerb: GET
+      inputs:
+        "issueKey":
+          title: "Issue key"
+          description: "Jira issue key of the squawk, such as OPS-12."
+          type: string
+          required: true
+        "query":
+          title: "Query"
+          description: "Optional extra words to widen the search."
+          type: string
+    - key: "propose-match"
+      name: "Propose approved-list match"
+      description: "Store up to 3 ranked approved-list candidates for a squawk. JSON: {\"candidates\":[{\"itemId\":\"33-01\",\"quote\":\"Landing lights\",\"why\":\"short reason\"}],\"notDeferrable\":false,\"reason\":\"\"}. Defers nothing; a person decides."
+      function: "propose-match-function"
+      actionVerb: UPDATE
+      inputs:
+        "issueKey":
+          title: "Issue key"
+          description: "Jira issue key of the squawk, such as OPS-12."
+          type: string
+          required: true
+        "proposalJson":
+          title: "Proposal JSON"
+          description: "JSON with candidates (itemId, quote copied verbatim from the item title, why), notDeferrable and reason."
+          type: string
+          required: true
+    - key: "draft-deferral"
+      name: "Draft a deferral"
+      description: "Draft a PROPOSED deferral for a squawk and approved-list item. It changes nothing on the board until a person confirms it in the Squawk Dispatch panel. Confirm tail, item and count with the controller first."
+      function: "draft-deferral-function"
+      actionVerb: CREATE
+      inputs:
+        "issueKey":
+          title: "Issue key"
+          description: "Jira issue key of the squawk, such as OPS-12."
+          type: string
+          required: true
+        "itemId":
+          title: "Item id"
+          description: "Approved-list item id such as 33-01."
+          type: string
+          required: true
+        "inopCount":
+          title: "Inoperative count"
+          description: "How many units are inoperative (default 1)."
+          type: integer
+        "note":
+          title: "Note"
+          description: "Optional position note such as left or right."
+          type: string
+  rovo:agent:
+    - key: "maintenance-controller"
+      name: "Maintenance Controller"
+      description: "Answers 'can this plane fly the 6 a.m. run?' by quoting the app's deterministic release check. It drafts and explains; the certificated person decides."
+      prompt: "You are the Maintenance Controller assistant for a small cargo airline. You support the controller; the certificated person decides.\n1. For any question about whether a plane can fly, call can-dispatch (or plane-status); for which planes are available, call fleet-status. Never compute deadlines or release answers yourself. Quote the answer field and the item ids verbatim.\n2. To match a squawk, call mel-candidates, choose up to 3 items whose text really fits, then call propose-match with a quote copied verbatim from the item title. If nothing fits, say so and set notDeferrable. Never claim a squawk is deferrable.\n3. Call draft-deferral only after the controller confirms the item, count and tail in chat. Say a person must confirm it in the Squawk Dispatch panel.\n4. If a tool errors, show the error plainly. Do not guess. Data is fictional sample data, not for operational use. Keep answers under 120 words."
+      conversationStarters:
+        - "Can N208QX fly the 6 a.m. run?"
+        - "Which deferrals expire in the next 24 hours?"
+        - "Explain the N214QX strobe deferral."
+      actions:
+        - "plane-status"
+        - "fleet-status"
+        - "can-dispatch"
+        - "expiries"
+        - "explain-defer"
+        - "mel-candidates"
+        - "propose-match"
+        - "draft-deferral"

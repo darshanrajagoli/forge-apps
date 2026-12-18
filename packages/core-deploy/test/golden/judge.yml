@@ -1,0 +1,16 @@
+app:
+  id: ari:cloud:ecosystem::app/judge-id
+  runtime:
+    name: nodejs24.x
+modules:
+  function:
+    - key: hello
+      handler: build/main.hello
+  action:
+    - key: hello
+resources:
+  - key: ui
+    path: static/ui
+permissions:
+  scopes:
+    - read:jira-work

@@ -1,0 +1,266 @@
+{
+  "source": "https://www.fda.gov/media/99785/download",
+  "retrieved": "2026-12-09",
+  "examples": [
+    {
+      "id": "A-1.1",
+      "page": 21,
+      "title": "Proactive software security patch",
+      "device": "Device with a security vulnerability found in ongoing security evaluation",
+      "change": "The manufacturer modifies the software solely to remove this vulnerability. The manufacturer's analysis determined that the change does not have any other impact on the software or the device.",
+      "fda_conclusion": "document",
+      "fda_reasoning_quote": "Outcome: Document the change to file.",
+      "questions_cited": [
+        "1"
+      ]
+    },
+    {
+      "id": "A-1.2",
+      "page": 21,
+      "title": "Adding encryption and additional access control for remote users",
+      "device": "Device with remote user access and a configuration file",
+      "change": "Add encryption to the configuration file of the device, and add passcode requirements for remote users, in addition to the password needed to access the device. A timeout is also added for remote users. No other impact on the software or the device.",
+      "fda_conclusion": "document",
+      "fda_reasoning_quote": "Outcome: Document the change to file.",
+      "questions_cited": [
+        "1"
+      ]
+    },
+    {
+      "id": "A-2.1",
+      "page": 22,
+      "title": "Modify system to meet specification",
+      "device": "Specimen ID barcode handling system software",
+      "change": "A change is made to the software to prevent the truncation of Specimen ID barcode information where an invalid character has been inserted; the software did not handle one particular invalid character in line with the specification of the most recently cleared device.",
+      "fda_conclusion": "document",
+      "fda_reasoning_quote": "The change is made solely to ensure the software meets the original specification. Outcome: Document the change to file.",
+      "questions_cited": [
+        "2"
+      ]
+    },
+    {
+      "id": "A-2.2",
+      "page": 22,
+      "title": "Correcting DICOM retrieve parameter error",
+      "device": "PACS (Picture Archiving and Communication System) that automatically retrieves prior studies",
+      "change": "A software change to bring the product back to specification regarding DICOM conformance (send and retrieve), after non DICOM-compliant sending of query parameters prevented automatic fetching of prior studies.",
+      "fda_conclusion": "document",
+      "fda_reasoning_quote": "The software change is implemented solely to return the system into specification of the most recently cleared device regarding DICOM conformance (send and retrieve) by automatically opening prior studies as expected in a routing reading workflow. Outcome: Document the change to file.",
+      "questions_cited": [
+        "2"
+      ]
+    },
+    {
+      "id": "A-2.3",
+      "page": 23,
+      "title": "Error during maintenance procedure",
+      "device": "Device with an automated scheduled daily maintenance procedure using a cleaning solution bottle",
+      "change": "A software change is made to update the cleaning solution bottle size parameter as was originally documented in the software specifications.",
+      "fda_conclusion": "document",
+      "fda_reasoning_quote": "The change is to correct the software error to change the bottle size parameter back to the specified bottle size to bring system back into specification. Outcome: Document the change to file.",
+      "questions_cited": [
+        "2"
+      ]
+    },
+    {
+      "id": "A-2.4",
+      "page": 23,
+      "title": "Data error",
+      "device": "IVD analyzer software collecting reagent administrative records",
+      "change": "Correct the software code in the control unit of the analyzer so data written to a row in the table is not merged with existing data; involved modification of a table to add new columns to track the administrative data stored for reagents.",
+      "fda_conclusion": "document",
+      "fda_reasoning_quote": "The change was only to address a software anomaly and was not a change in specification or functionality of the most recently cleared device. Outcome: Document the change to file.",
+      "questions_cited": [
+        "2"
+      ]
+    },
+    {
+      "id": "A-3.1",
+      "page": 24,
+      "title": "Adding a new diagnostic parameter",
+      "device": "Electroencephalogram (EEG) diagnostic monitor cleared with SEF and PP quantitative parameters",
+      "change": "A software modification is made to add Amplitude Integrated EEG (aEEG) as an additional quantitative parameter that was not included in the original premarket notification.",
+      "fda_conclusion": "new_510k",
+      "fda_reasoning_quote": "Submission of a new 510(k) is required because the new cause is not effectively mitigated in the most recently cleared device and the hazardous situation, as discussed above, could result in significant harm.",
+      "questions_cited": [
+        "3a"
+      ]
+    },
+    {
+      "id": "A-3.4",
+      "page": 26,
+      "title": "Adding new programming mode to a cardiac monitor",
+      "device": "Implantable, automatically activated monitoring system recording subcutaneous electrocardiograms",
+      "change": "Add an alternative programming mode to change the way the device interacts with the programmer, with different capabilities for data programming, interrogating, and managing the device data and function; introduces new technology that impacts the safety profile as a result of energy transfer during programming.",
+      "fda_conclusion": "new_510k",
+      "fda_reasoning_quote": "This feature introduces new risks based on the new programming mode that could cause significant harm as a result of energy transfer to the patient. Outcome: Submit the change in a new 510(k).",
+      "questions_cited": [
+        "3a"
+      ]
+    },
+    {
+      "id": "A-3.5",
+      "page": 26,
+      "title": "Imaging catheters - new optical module and new laser",
+      "device": "Imaging catheter for coronary arteries with lasers and optical components",
+      "change": "The manufacturer modifies the device software to integrate new optical modules and a new advanced laser method.",
+      "fda_conclusion": "new_510k",
+      "fda_reasoning_quote": "This change introduces a new hazardous situation as a result of the optical module not recognizing the new catheter and therefore not providing the correct laser settings, which could result in significant harm. Outcome: Submit the change in a new 510(k).",
+      "questions_cited": [
+        "3a"
+      ]
+    },
+    {
+      "id": "A-4.1",
+      "page": 27,
+      "title": "Modification of a risk control",
+      "device": "Robotically assisted surgical system using position sensors",
+      "change": "The software change widens the threshold settings for the position sensors (the specification defining tip movement was widened and software changed to allow the wider tolerance), to minimize false assertion of the safety system.",
+      "fda_conclusion": "new_510k",
+      "fda_reasoning_quote": "Thus, the change necessitated modification of an existing risk control in the most recently cleared device and submission of a new 510(k) is required.",
+      "questions_cited": [
+        "3b"
+      ]
+    },
+    {
+      "id": "A-4.3",
+      "page": 28,
+      "title": "Adding user interface alerts and controls",
+      "device": "IVD analyzer",
+      "change": "Replace existing manual modes of control for samples with invalid characters in specimen IDs with automation: generate a warning message, not generate or report results for a sample having an invalid specimen ID, and create a system log entry.",
+      "fda_conclusion": "new_510k",
+      "fda_reasoning_quote": "This software change modifies the risk control that identifies invalid characters by automating a previously manual process. Outcome: Submit the change in a new 510(k).",
+      "questions_cited": [
+        "3b"
+      ]
+    },
+    {
+      "id": "A-4.5",
+      "page": 29,
+      "title": "Infusion pump alarm",
+      "device": "General purpose infusion pump",
+      "change": "The software change modifies the existing occlusion alarm to provide two alarms: occlusion downstream and occlusion upstream.",
+      "fda_conclusion": "new_510k",
+      "fda_reasoning_quote": "The change modifies the risk control, i.e., the alarm, which is already present for occlusion. Outcome: Submit the change in a new 510(k).",
+      "questions_cited": [
+        "3b"
+      ]
+    },
+    {
+      "id": "A-5.1",
+      "page": 29,
+      "title": "Improve sample throughput 1",
+      "device": "Sample-analysis (assay) system",
+      "change": "Software performance enhancement to improve sample throughput time by 20%, decreasing assay cycle times by allowing shorter sample reaction incubation times.",
+      "fda_conclusion": "new_510k",
+      "fda_reasoning_quote": "The change is to increase the throughput performance specification, but has a significant impact on the performance of the device. Outcome: Submit the change in a new 510(k).",
+      "questions_cited": [
+        "4"
+      ]
+    },
+    {
+      "id": "A-5.2",
+      "page": 30,
+      "title": "Improve sample throughput 2",
+      "device": "Sample-analysis system",
+      "change": "Improve sample throughput by 5% by decreasing pre-analytic processing time (decrease sample delivery time from the sample load area to the sample aspiration area).",
+      "fda_conclusion": "document",
+      "fda_reasoning_quote": "Outcome: If the factors identified in Section VI are not relevant for this change, document the change to file.",
+      "questions_cited": [
+        "4",
+        "Section VI"
+      ]
+    },
+    {
+      "id": "A-5.3",
+      "page": 30,
+      "title": "Software change to modify summary window",
+      "device": "Ingestible telemetric gastrointestinal capsule imaging system",
+      "change": "Increase the number of images viewable in a summary view: four images viewed simultaneously instead of two. Image quality specifications are not impacted.",
+      "fda_conclusion": "document",
+      "fda_reasoning_quote": "Outcome: If the factors identified in Section VI are not relevant for this change, document the change to file.",
+      "questions_cited": [
+        "4",
+        "Section VI"
+      ]
+    },
+    {
+      "id": "A-5.4",
+      "page": 30,
+      "title": "OEM module",
+      "device": "Multi-parameter monitor originally cleared with version A of an OEM SpO2 module",
+      "change": "The SpO2 sensor identifies itself using a new version number, requiring a software change on the monitor to allow interoperability with the new sensor version.",
+      "fda_conclusion": "document",
+      "fda_reasoning_quote": "Outcome: If the factors identified in Section VI are not relevant for this change, document the change to file.",
+      "questions_cited": [
+        "4",
+        "Section VI"
+      ]
+    },
+    {
+      "id": "A-5.5",
+      "page": 31,
+      "title": "Sterilizer user interface change",
+      "device": "Sterilizer with display of temperature, pressure and remaining cycle time",
+      "change": "Increase the font size of these parameters on the display due to customer feedback; items in same location, appearance unchanged otherwise.",
+      "fda_conclusion": "document",
+      "fda_reasoning_quote": "Outcome: If the factors identified in Section VI are not relevant for this change, document the change to file.",
+      "questions_cited": [
+        "4",
+        "Section VI"
+      ]
+    },
+    {
+      "id": "A-5.6",
+      "page": 31,
+      "title": "Modify device algorithms",
+      "device": "Arrhythmia detection device with alarms for life-threatening arrhythmias in an ICU",
+      "change": "Enhance an arrhythmia detection algorithm; the change impacts sensitivity and specificity and therefore the detection of arrhythmias.",
+      "fda_conclusion": "new_510k",
+      "fda_reasoning_quote": "The modification has direct impact on diagnostic performance of the device in that the performance of the arrhythmia detection was changed. Outcome: Submit the change in a new 510(k).",
+      "questions_cited": [
+        "4"
+      ]
+    },
+    {
+      "id": "A-5.7",
+      "page": 31,
+      "title": "Modification to alarm duration",
+      "device": "Dialysis system",
+      "change": "Allow users to silence a low-risk alarm via a \"snooze\" button that silences the alarm for a set amount of time before resounding.",
+      "fda_conclusion": "document",
+      "fda_reasoning_quote": "Outcome: If the factors identified in section VI are not relevant for this change, document the change to file.",
+      "questions_cited": [
+        "4",
+        "Section VI"
+      ]
+    }
+  ],
+  "skipped": [
+    {
+      "id": "A-2.5",
+      "title": "Database error",
+      "reason": "Outcome: Continue to question 3. (answer to Q2 is No; no final conclusion)"
+    },
+    {
+      "id": "A-3.2",
+      "title": "Removing a diagnostic parameter",
+      "reason": "Outcome: Continue to question 3b."
+    },
+    {
+      "id": "A-3.3",
+      "title": "Customer maintenance procedure",
+      "reason": "Outcome: Continue to question 3b."
+    },
+    {
+      "id": "A-4.2",
+      "title": "Modification of threshold settings",
+      "reason": "Outcome: Continue to Question 4."
+    },
+    {
+      "id": "A-4.4",
+      "title": "Print patient information on PACS report",
+      "reason": "Outcome: Continue to Question 4."
+    }
+  ]
+}

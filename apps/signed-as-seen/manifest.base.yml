@@ -1,0 +1,93 @@
+app:
+  package:
+    bundler: manual@2026
+    path: build
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+
+modules:
+  jira:issueContext:
+    - key: saa-context
+      label: Approval packet
+      title: Approval packet
+      icon: resource:ui;packet-icon.svg
+      resource: ui
+      resolver:
+        function: resolver
+      displayConditions:
+        projectType: service_desk
+  jiraServiceManagement:portalRequestDetail:
+    - key: saa-portal
+      title: Approval packet
+      resource: ui
+      resolver:
+        function: resolver
+  jira:globalPage:
+    - key: saa-page
+      title: Approval packet
+      resource: ui
+      resolver:
+        function: resolver
+  jira:adminPage:
+    - key: saa-admin
+      title: Signed As Seen
+      resource: ui
+      resolver:
+        function: resolver
+  trigger:
+    - key: saa-issue-updated
+      function: on-issue-updated
+      events:
+        - avi:jira:updated:issue
+    - key: saa-attachment
+      function: on-attachment
+      events:
+        - avi:jira:created:attachment
+        - avi:jira:deleted:attachment
+  scheduledTrigger:
+    - key: saa-sweep
+      function: sweep
+      interval: fiveMinute
+  jira:workflowValidator:
+    - key: saa-paid-gate
+      name: Signed As Seen paid gate
+      description: Refuses Mark paid when the approval no longer matches what the approver saw.
+      function: saa-paid-validate
+  function:
+    - key: saa-paid-validate
+      handler: paid-gate.handler
+    - key: resolver
+      handler: resolver.handler
+    - key: on-issue-updated
+      handler: stubs.onIssueUpdated
+    - key: on-attachment
+      handler: stubs.onAttachment
+    - key: sweep
+      handler: stubs.sweep
+
+resources:
+  - key: ui
+    path: static/ui/dist
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - read:servicedesk-request
+    - write:servicedesk-request
+    - read:cmdb-object:jira
+    - read:cmdb-schema:jira
+    - read:cmdb-type:jira
+    - read:cmdb-attribute:jira
+    - storage:app
+    - manage:jira-project
+    - manage:jira-configuration
+    - write:cmdb-object:jira
+    - write:cmdb-schema:jira
+    - write:cmdb-type:jira
+    - write:cmdb-attribute:jira
+    - delete:cmdb-object:jira
+    - delete:cmdb-schema:jira

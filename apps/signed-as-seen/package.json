@@ -1,0 +1,17 @@
+{
+  "name": "@forge-apps/signed-as-seen",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm --dir ../.. app signed-as-seen build"
+  },
+  "dependencies": {
+    "@forge-core/core-common": "workspace:*",
+    "@forge/api": "8.5.0",
+    "@forge/bridge": "7.3.0",
+    "@forge/kvs": "1.6.5",
+    "@forge/realtime": "1.0.3",
+    "@forge/resolver": "2.0.2"
+  }
+}

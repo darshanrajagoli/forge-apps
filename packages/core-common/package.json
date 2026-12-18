@@ -1,0 +1,8 @@
+{
+  "name": "@forge-core/core-common",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@forge/api": "^7.0.0", "@forge/kvs": "^1.0.0" }
+}

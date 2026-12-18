@@ -1,0 +1,8 @@
+{
+  "name": "@forge-core/core-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@forge-core/core-agentkit": "workspace:*", "@forge-core/core-common": "workspace:*" }
+}
