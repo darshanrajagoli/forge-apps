@@ -6,7 +6,7 @@ The FBI's 2025 Internet Crime Report lists $3,046,598,558 in reported losses fro
 
 Doesn't Jira already lock approved requests? It does, but only after you approve. It cannot stop an edit made while you are reading, and it cannot see the vendor's bank account in Assets, Jira's asset list. Payments teams confirm bank changes by calling the vendor. Keep doing that. Signed As Seen protects the other signature, the manager's: their yes never outlives a change they didn't see.
 
-<!-- hero image goes here: docs/img/hero.png, the red "Changed while you were reading" banner with Amount (USD): $4,800 → $48,000 -->
+![The approval packet for request FIN-1 refuses the approval: a red "Changed while you were reading" panel shows the amount went from $4,800 to $48,000 and says nothing was recorded.](docs/img/hero.png)
 
 ## Try it (about 1 minute)
 Needs Jira Service Management and a site admin account. Assets is optional: if your site allows the Assets API the vendors live in Assets. If not (for example on a Free plan) the demo keeps them in a Vendor list on the same page.

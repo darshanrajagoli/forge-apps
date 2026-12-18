@@ -50,6 +50,7 @@ blockquote { margin: var(--ds-space-100, 8px) 0; padding: var(--ds-space-050, 4p
 .ok { color: var(--ds-text-success, #4c6b1f); font-weight: 600; } .bad { color: var(--ds-text-danger, #ae2e24); font-weight: 600; }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100%); overflow-y: auto; z-index: 2; padding: var(--ds-space-300, 24px); background: var(--ds-surface-overlay, #ffffff); box-shadow: var(--ds-shadow-overlay, 0 8px 12px #1e1f2126, 0 0 1px #1e1f214f); }
 .drawer:focus { outline: none; }
+html.drawer-open, html.drawer-open body { overflow: hidden; }
 .scrim { position: fixed; inset: 0; z-index: 1; background: var(--ds-blanket, #050c1f75); }
 .footer { margin-top: var(--ds-space-300, 24px); padding-top: var(--ds-space-150, 12px); border-top: 1px solid var(--ds-border, #0b120f24); }
 a { color: var(--ds-link, #1868db); }

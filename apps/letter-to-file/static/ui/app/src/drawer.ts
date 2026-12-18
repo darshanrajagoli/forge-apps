@@ -12,13 +12,14 @@ export async function openDrawer(key: string, refresh: () => void): Promise<void
   (prev as any)?._cleanup?.();
   const box = h("section", { class: "drawer", id: "ltf-drawer", role: "dialog", "aria-modal": "true", "aria-label": `Decision for ${key}`, tabindex: "-1" }, h("p", { role: "status" }, "Loading..."));
   (box as any)._opener = opener;
-  const cleanup = (): void => { box.remove(); scrim.remove(); document.removeEventListener("keydown", onKey); };
+  const cleanup = (): void => { box.remove(); scrim.remove(); document.documentElement.classList.remove("drawer-open"); document.removeEventListener("keydown", onKey); };
   const close = (): void => { cleanup(); opener?.focus?.(); };
   const onKey = (e: KeyboardEvent): void => { if (e.key === "Escape") close(); };
   const scrim = h("div", { class: "scrim", id: "ltf-scrim", onClick: close });
   (box as any)._cleanup = cleanup;
   document.addEventListener("keydown", onKey);
   document.body.append(scrim, box);
+  document.documentElement.classList.add("drawer-open");
   box.focus();
   const closeBtn = (): HTMLElement => h("button", { onClick: close, "aria-label": "Close" }, "Close");
   const reload = (): Promise<void> => openDrawer(key, refresh);
