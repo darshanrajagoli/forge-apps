@@ -101,6 +101,45 @@ export async function assetsUsable(deps: Deps, workspaceId: string | undefined):
   return res.ok;
 }
 
+/** Put the demo vendors in a Jira Assets schema. Throws if Assets refuses any write. */
+async function assetsVendors(deps: Deps, s: SeedState): Promise<void> {
+  const base = `/jsm/assets/workspace/${s.workspaceId}/v1`;
+  const schemas = must(await deps.http("app", "GET", `${base}/objectschema/list`), "Assets schemas");
+  let schema = (schemas.data.values as { id: string; objectSchemaKey: string; name: string }[]).find((x) => x.name === "Signed As Seen Vendors");
+  if (schema === undefined) {
+    const created = must(await deps.http("app", "POST", `${base}/objectschema/create`, { name: "Signed As Seen Vendors", objectSchemaKey: "SAAVND", description: "Vendors for the Signed As Seen demo." }), "Create schema");
+    schema = created.data as { id: string; objectSchemaKey: string; name: string };
+  }
+  s.schemaId = String(schema.id);
+  const types = must(await deps.http("app", "GET", `${base}/objectschema/${s.schemaId}/objecttypes`), "Assets types");
+  let type = (types.data as { id: string; name: string }[]).find((x) => x.name === "Vendor");
+  if (type === undefined) {
+    const created = must(await deps.http("app", "POST", `${base}/objecttype/create`, { name: "Vendor", description: "A vendor we pay.", iconId: "1", objectSchemaId: s.schemaId }), "Create type");
+    type = created.data as { id: string; name: string };
+  }
+  s.typeId = String(type.id);
+  const attrList = must(await deps.http("app", "GET", `${base}/objecttype/${s.typeId}/attributes`), "Assets attributes");
+  const attrId: Record<string, string> = {};
+  for (const a of attrList.data as { id: string; name: string }[]) attrId[a.name] = String(a.id);
+  for (const name of ["Vendor ID", "Bank account", "Payment terms"]) {
+    if (attrId[name] !== undefined) continue;
+    const created = must(await deps.http("app", "POST", `${base}/objecttypeattribute/${s.typeId}`, { name, type: 0, defaultTypeId: 0 }), "Create attribute");
+    attrId[name] = String(created.data.id);
+  }
+  s.attrs = { name: attrId.Name ?? "", vendorId: attrId["Vendor ID"] ?? "", bank: attrId["Bank account"] ?? "", terms: attrId["Payment terms"] ?? "" };
+  s.vendors = s.vendors ?? {};
+  for (const v of VENDORS) {
+    if (s.vendors[v.name] !== undefined) continue;
+    const created = must(await deps.http("app", "POST", `${base}/object/create`, { objectTypeId: s.typeId, attributes: [
+      { objectTypeAttributeId: s.attrs.name, objectAttributeValues: [{ value: v.name }] },
+      { objectTypeAttributeId: s.attrs.vendorId, objectAttributeValues: [{ value: v.id }] },
+      { objectTypeAttributeId: s.attrs.bank, objectAttributeValues: [{ value: v.bank }] },
+      { objectTypeAttributeId: s.attrs.terms, objectAttributeValues: [{ value: v.terms }] },
+    ] }), "Create vendor");
+    s.vendors[v.name] = String(created.data.objectKey);
+  }
+}
+
 /** Run the next incomplete step. Safe to call repeatedly; each step is idempotent. */
 export async function seedStep(deps: Deps, accountId: string): Promise<SeedStatus> {
   const state: SeedState = await deps.kv.get<SeedState>(SEED_KEY) ?? { done: [] };
@@ -133,7 +172,7 @@ const RUN: Record<(typeof STEPS)[number], (deps: Deps, s: SeedState, accountId: 
     s.vendorMode = await assetsUsable(deps, workspaceId) ? "assets" : "local";
     const fields = await deps.http("app", "GET", "/rest/api/3/field");
     const rt = ((fields.data as { id: string; schema?: { custom?: string } }[] | null) ?? []).find((x) => x.schema?.custom === "com.atlassian.servicedesk:vp-origin");
-    if (rt === undefined) throw new StepError("Could not find the Request Type field. Needs Jira Service Management. Nothing was created.");
+    if (rt === undefined) throw new StepError("Jira Service Management is not set up on this site yet. Open Jira Service Management once and create any service space (the blank template is fine), then press Resume setup. Nothing was created.");
     s.rtFieldId = rt.id;
   },
 
@@ -242,48 +281,17 @@ const RUN: Record<(typeof STEPS)[number], (deps: Deps, s: SeedState, accountId: 
   },
 
   async assets(deps, s) {
-    if (s.vendorMode === "local") {
-      const list: Record<string, LocalVendor> = {};
-      s.vendors = {};
-      for (const v of VENDORS) { list[v.id] = { name: v.name, vendorId: v.id, terms: v.terms, ...hashBank(await installKey(deps), v.bank) }; s.vendors[v.name] = v.id; }
-      await deps.kv.set(VENDORS_KEY, list);
-      return;
+    if (s.vendorMode !== "local") {
+      try { await assetsVendors(deps, s); return; } catch (error) {
+        // Some sites can read Assets but not write to it (for example a free plan with no objects left). Fall back to the app's own vendor list.
+        console.error(`[seed] Assets write failed, using the local vendor list: ${error instanceof Error ? error.message : "unknown"}`);
+        s.vendorMode = "local";
+      }
     }
-    const base = `/jsm/assets/workspace/${s.workspaceId}/v1`;
-    const schemas = must(await deps.http("app", "GET", `${base}/objectschema/list`), "Assets schemas");
-    let schema = (schemas.data.values as { id: string; objectSchemaKey: string; name: string }[]).find((x) => x.name === "Signed As Seen Vendors");
-    if (schema === undefined) {
-      const created = must(await deps.http("app", "POST", `${base}/objectschema/create`, { name: "Signed As Seen Vendors", objectSchemaKey: "SAAVND", description: "Vendors for the Signed As Seen demo." }), "Create schema");
-      schema = created.data as { id: string; objectSchemaKey: string; name: string };
-    }
-    s.schemaId = String(schema.id);
-    const types = must(await deps.http("app", "GET", `${base}/objectschema/${s.schemaId}/objecttypes`), "Assets types");
-    let type = (types.data as { id: string; name: string }[]).find((x) => x.name === "Vendor");
-    if (type === undefined) {
-      const created = must(await deps.http("app", "POST", `${base}/objecttype/create`, { name: "Vendor", description: "A vendor we pay.", iconId: "1", objectSchemaId: s.schemaId }), "Create type");
-      type = created.data as { id: string; name: string };
-    }
-    s.typeId = String(type.id);
-    const attrList = must(await deps.http("app", "GET", `${base}/objecttype/${s.typeId}/attributes`), "Assets attributes");
-    const attrId: Record<string, string> = {};
-    for (const a of attrList.data as { id: string; name: string }[]) attrId[a.name] = String(a.id);
-    for (const name of ["Vendor ID", "Bank account", "Payment terms"]) {
-      if (attrId[name] !== undefined) continue;
-      const created = must(await deps.http("app", "POST", `${base}/objecttypeattribute/${s.typeId}`, { name, type: 0, defaultTypeId: 0 }), "Create attribute");
-      attrId[name] = String(created.data.id);
-    }
-    s.attrs = { name: attrId.Name ?? "", vendorId: attrId["Vendor ID"] ?? "", bank: attrId["Bank account"] ?? "", terms: attrId["Payment terms"] ?? "" };
-    s.vendors = s.vendors ?? {};
-    for (const v of VENDORS) {
-      if (s.vendors[v.name] !== undefined) continue;
-      const created = must(await deps.http("app", "POST", `${base}/object/create`, { objectTypeId: s.typeId, attributes: [
-        { objectTypeAttributeId: s.attrs.name, objectAttributeValues: [{ value: v.name }] },
-        { objectTypeAttributeId: s.attrs.vendorId, objectAttributeValues: [{ value: v.id }] },
-        { objectTypeAttributeId: s.attrs.bank, objectAttributeValues: [{ value: v.bank }] },
-        { objectTypeAttributeId: s.attrs.terms, objectAttributeValues: [{ value: v.terms }] },
-      ] }), "Create vendor");
-      s.vendors[v.name] = String(created.data.objectKey);
-    }
+    const list: Record<string, LocalVendor> = {};
+    s.vendors = {};
+    for (const v of VENDORS) { list[v.id] = { name: v.name, vendorId: v.id, terms: v.terms, ...hashBank(await installKey(deps), v.bank) }; s.vendors[v.name] = v.id; }
+    await deps.kv.set(VENDORS_KEY, list);
   },
 
   async config(deps, s) {

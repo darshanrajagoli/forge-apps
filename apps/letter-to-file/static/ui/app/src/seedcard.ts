@@ -27,6 +27,7 @@ export function seedCard(onOpen: () => void, progress?: { done: string[]; total:
       const r = await call("seed.run");
       // A step can hit Forge's 25 s function limit on a cold start. Each step resumes where it stopped, so retry quietly first.
       if ((r.error || r.ok === false) && r.code === "OFFLINE" && quietRetries < 3) { quietRetries++; continue; }
+      if (typeof r.error === "string" && r.error.startsWith("Letter to File needs Jira")) { render("error", r.error); return; }
       if (r.error || r.ok === false) { render("error", `Something stopped the setup: ${String(r.error ?? r.message).replace(/\.+$/, "")}. Press Try again to continue where it stopped.`); return; }
       render("running", `Setting up the sample release... step ${r.done.length} of ${r.total}`, Math.round((r.done.length / r.total) * 100));
       if (r.finished) { render("done", "Ready. Release 4.2 has six changes, each with a decision badge."); return; }

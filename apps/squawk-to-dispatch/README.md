@@ -19,7 +19,7 @@ Two terms: a **squawk** is a pilot's defect report; a **deferral** is permission
 
 ## Try it (judges)
 1. Install the app on a Jira site. Open Apps > **Fleet Dispatch Board**: the first screen is **Seed demo data**. Press it, then **Open Fleet board**: 8 planes, 3 green, 5 amber (N214QX turns red about 2 hours after seeding because its own deadline passes, which is correct; the **Reset demo data** section at the bottom of the board, or the admin page, re-bases it; resetting needs a Jira administrator).
-2. Create an issue (any project; the panel is in the issue view under Apps) with summary `N208QX left landing light inop`. The **Squawk Dispatch** panel suggests **Landing lights (33-01)**. Type your name, tick the confirmation, **Defer**. The plane turns amber.
+2. Create a work item (in a space you made, not the sample "Demo service space") with summary `N208QX left landing light inop`. Press the **Squawk Dispatch** button under the title. The panel suggests **Landing lights (33-01)**. Type your name, tick the confirmation, **Defer**. The plane turns amber.
 3. Create a second issue `N208QX right landing light out too` and defer it the same way (its card previews Red first). N208QX turns red: "Not released ... required 1, operative 0".
 4. Rovo Chat > **Maintenance Controller**: "Can N208QX fly the 6 a.m. run?" The answer quotes the check.
 5. On the Fleet board open N208QX, pick N224QX under **Swap this run with a green plane** and press **Move the run**. The decision is yours.

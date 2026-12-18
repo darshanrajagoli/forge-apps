@@ -41,8 +41,13 @@ async function statusRefs(jira: JiraClient): Promise<{ refs: string[]; creates: 
   return { refs, creates };
 }
 
+/** Shown as is when the site has no Jira (for example a Jira Service Management only site). Nothing has been created yet. */
+export const NEEDS_JIRA = "Letter to File needs Jira on this site, and this site only has Jira Service Management. Add Jira (the free plan is fine) in Atlassian Administration under Products, then press Try again. Nothing was created.";
+
 /** Create issue types, workflow, schemes and the GLUCO project when missing (idempotent; works on a site that has none of them). */
 export async function ensureInfra(jira: JiraClient, leadAccountId: string): Promise<{ projectId: string; releaseTypeId: string }> {
+  const kinds = await jira.get<{ key: string }[]>("/rest/api/3/project/type/accessible");
+  if (!kinds.some((k) => k.key === "software")) throw new CoreError({ code: "SEED_NEEDS_SOFTWARE", message: NEEDS_JIRA });
   const types = await jira.get<{ id: string; name: string; scope?: unknown }[]>("/rest/api/3/issuetype");
   const ensureType = async (name: string, description: string): Promise<string> => {
     const hit = types.find((t) => t.name === name && t.scope === undefined);
@@ -50,7 +55,7 @@ export async function ensureInfra(jira: JiraClient, leadAccountId: string): Prom
     return (await jira.post<{ id: string }>("/rest/api/3/issuetype", { body: { name, description, type: "standard" } })).id;
   };
   const epicId = types.find((t) => t.name === "Epic" && t.scope === undefined)?.id;
-  if (epicId === undefined) throw new CoreError({ code: "SEED_NEEDS_SOFTWARE", message: "This site has no Epic issue type. Letter to File needs Jira Software." });
+  if (epicId === undefined) throw new CoreError({ code: "SEED_NEEDS_SOFTWARE", message: NEEDS_JIRA });
   const storyId = await ensureType("Story", "A user story.");
   const riskId = await ensureType("Risk", "A hazard in the risk management file.");
   const releaseTypeId = await ensureType("Release", "A release of the product, gated by Letter to File.");

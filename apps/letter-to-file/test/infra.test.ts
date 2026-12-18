@@ -5,7 +5,7 @@ import { ensureInfra } from "../src/seed/infra.js";
 interface Call { method: string; path: string; body?: unknown }
 
 /** A fake Jira site that has only the Epic type: no Story, Risk, Release, statuses, workflow, schemes or project. */
-function fakeSite(existingStatuses: { id: string; name: string }[] = []): { jira: JiraClient; calls: Call[] } {
+function fakeSite(existingStatuses: { id: string; name: string }[] = [], kinds = ["software", "service_desk"]): { jira: JiraClient; calls: Call[] } {
   const calls: Call[] = [];
   const types = [{ id: "1", name: "Epic" }];
   let workflowId: string | undefined;
@@ -15,6 +15,7 @@ function fakeSite(existingStatuses: { id: string; name: string }[] = []): { jira
   let n = 100;
   const handle = async (method: string, path: string, o?: { query?: Record<string, unknown>; body?: unknown }): Promise<unknown> => {
     calls.push({ method, path, ...(o?.body === undefined ? {} : { body: o.body }) });
+    if (method === "GET" && path === "/rest/api/3/project/type/accessible") return kinds.map((key) => ({ key }));
     if (method === "GET" && path === "/rest/api/3/issuetype") return types;
     if (method === "POST" && path === "/rest/api/3/issuetype") { const b = o?.body as { name: string }; const t = { id: String(n++), name: b.name }; types.push(t); return t; }
     if (method === "GET" && path === "/rest/api/3/workflow/search") return { values: workflowId === undefined ? [] : [{ id: { entityId: workflowId } }] };
@@ -60,5 +61,10 @@ describe("fresh-site infrastructure", () => {
     await ensureInfra(jira, "x"); const before = calls.filter((c) => c.method === "POST").length;
     await ensureInfra(jira, "x");
     expect(calls.filter((c) => c.method === "POST").length).toBe(before);
+  });
+  it("stops with a plain message and creates nothing on a site without Jira", async () => {
+    const { jira, calls } = fakeSite([], ["service_desk"]);
+    await expect(ensureInfra(jira, "x")).rejects.toThrow(/needs Jira on this site/);
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
 });
