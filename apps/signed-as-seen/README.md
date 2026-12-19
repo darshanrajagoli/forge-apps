@@ -2,7 +2,7 @@
 
 Your approval only counts for what you saw. If the amount or the vendor's bank account changes, the approval is voided and comes back to you, and "Mark paid" is refused until it does.
 
-**Demo video (1:54):** https://youtu.be/puBDIn4RHOY
+**Demo video (2:23):** https://youtu.be/1Xk9E_RcfAk
 
 You approve a $4,800 laptop order from a vendor you have used for years. Before it is paid, someone changes the amount to $48,000, or changes the vendor's bank account to a stranger's. Jira still shows your name next to "Approved".
 
@@ -31,6 +31,7 @@ To check an exported receipt file offline, run `node scripts/verify-receipt.mjs 
 - Data is in Forge storage. No external services, no AI.
 - Measured on six ways a request can change after you looked: Jira's lock stops three of them. Of the three it misses, Signed As Seen catches two in the browser and the third provisionally. See docs/LOCK_MATRIX.md and docs/CLAIMS.md.
 - "Mark paid" is refused if the approval no longer matches what the approver saw (a workflow validator the demo setup attaches itself). After a change, the person who made it cannot give the new approval in the packet, and after a bank account change Approve stays off until a colleague records a callback to the vendor on a number already on file. The person who changed the account cannot record it, the person who records it cannot approve, and any edit after it cancels it.
+- Four different people. Whoever raised the request cannot approve it (also not with Jira's own Approve button: that approval is voided). If the vendor's bank account changed in the last 30 days, even on a first approval, nobody can approve until a second person phones the vendor and records it. The person who raised the request, the person who changed the account, the person who calls and the approver must all be different, and the packet shows the four as a checklist. The number called must have been on file for 14 days: if the phone number changed in the last 14 days, the callback is refused. Limits: the 30 and 14 day checks use the vendor's Assets history, or the app's own vendor list; a bank account or phone number changed anywhere else cannot be seen, and the app cannot know whether the call happened. If the history cannot be read, approval is refused until it can.
 - Check the payment file before it goes to the bank: on the admin page, paste the file (request key, amount, account number per line). A line is marked Pay only if the request is approved, the approval still matches what the approver saw, and the file pays exactly the approved amount to the account the approver saw. Anything else is marked Hold with the reason, for example "The file pays account ••9902. The approver saw ••4417." Nothing is stored and account numbers are only compared as a keyed hash.
 - Your own project: the admin page has **Use an existing project**. Pick a service project and its amount, vendor, cost centre and approver fields, then add vendors to the app's own list (bank accounts stored as a hash plus the last 4 digits). The workflow needs the two statuses and the Void approval step named on that page, and the paid gate validator on your pay step. Nothing in the project is changed or deleted.
 - Not built yet: attachments.

@@ -1,7 +1,7 @@
 import ResolverModule from "@forge/resolver";
 import { configOptionsAsAdmin, configureAsAdmin, addVendorAsAdmin, isAdmin } from "../app/configure.js";
 import { decide, getPacket, recordCallback, refresh } from "../app/guard.js";
-import { loadConfig, readLocalVendors, setLocalBank } from "../app/live.js";
+import { loadConfig, readLocalVendors, setLocalBank, setLocalPhone } from "../app/live.js";
 import { checkPayFile } from "../app/payfile.js";
 import { forgeDeps } from "../app/platform.js";
 import type { Deps } from "../app/platform.js";
@@ -99,18 +99,23 @@ resolver.define("saa.vendors.list", async () => {
   const cfg = await loadConfig(deps);
   if (cfg === undefined || cfg.vendorMode !== "local") return { mode: "assets", vendors: [] };
   const all = await readLocalVendors(deps);
-  return { mode: "local", custom: cfg.custom === true, vendors: Object.entries(all).map(([key, v]) => ({ key, name: v.name, vendorId: v.vendorId, bankMask: `••${v.bankLast4}`, terms: v.terms })) };
+  return { mode: "local", custom: cfg.custom === true, vendors: Object.entries(all).map(([key, v]) => ({ key, name: v.name, vendorId: v.vendorId, bankMask: `••${v.bankLast4}`, terms: v.terms, phone: v.phone ?? "" })) };
 });
 
+/** Demo hook: change a local vendor's bank account, its phone number, or both at once (the fraud pattern). Admins only. */
 resolver.define("saa.vendors.save", async (req: Req) => {
   const deps = forgeDeps();
   if (!(await isAdmin(deps))) return { ok: false, message: "Only a Jira site admin can change a vendor." };
   const cfg = await loadConfig(deps);
   const key = String(req.payload?.key ?? "");
   const bank = String(req.payload?.bank ?? "").replace(/\s+/gu, "");
+  const phone = String(req.payload?.phone ?? "").trim();
   if (cfg === undefined || cfg.vendorMode !== "local") return { ok: false, message: "This site keeps vendors in Assets." };
-  if (!/^[0-9A-Za-z-]{6,34}$/u.test(bank)) return { ok: false, message: "Enter the new account number (6 to 34 letters or digits)." };
-  if (!(await setLocalBank(deps, key, bank, req.context.accountId))) return { ok: false, message: "Unknown vendor." };
+  if (bank === "" && phone === "") return { ok: false, message: "Enter a new account number, a new phone number, or both." };
+  if (bank !== "" && !/^[0-9A-Za-z-]{6,34}$/u.test(bank)) return { ok: false, message: "Enter the new account number (6 to 34 letters or digits)." };
+  if (phone !== "" && !/^\+?[0-9][0-9 ()-]{5,24}$/u.test(phone)) return { ok: false, message: "Enter the new phone number, for example +1 555 0142." };
+  if (bank !== "" && !(await setLocalBank(deps, key, bank, req.context.accountId))) return { ok: false, message: "Unknown vendor." };
+  if (phone !== "" && !(await setLocalPhone(deps, key, phone))) return { ok: false, message: "Unknown vendor." };
   return { ok: true };
 });
 

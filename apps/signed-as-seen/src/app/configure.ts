@@ -79,7 +79,7 @@ export async function configure(deps: Deps, input: unknown): Promise<{ ok: boole
   const prev = await loadConfig(deps);
   const cfg: SaaConfig = {
     projectKey, projectId: String(proj.data.id ?? ""), workspaceId: "", schemaId: "", typeId: "",
-    attrs: { name: "", vendorId: "", bank: "", terms: "" },
+    attrs: { name: "", vendorId: "", bank: "", terms: "", phone: "" },
     fields, authority: prev?.authority ?? 10000, vendors: prev?.vendorMode === "local" ? prev.vendors : {}, vendorMode: "local", custom: true,
   };
   await deps.kv.set(CFG_KEY, cfg);
@@ -107,7 +107,7 @@ export async function addVendorAsAdmin(deps: Deps, input: unknown): Promise<{ ok
   const cfg = await loadConfig(deps);
   if (cfg === undefined || cfg.vendorMode !== "local") return { ok: false, message: "This site keeps vendors in Assets." };
   const i = (input ?? {}) as Record<string, unknown>;
-  const v = { key: String(i.key ?? "").trim(), name: String(i.name ?? "").trim(), vendorId: String(i.vendorId ?? "").trim(), bank: String(i.bank ?? "").replace(/\s+/gu, ""), terms: String(i.terms ?? "").trim() };
+  const v = { key: String(i.key ?? "").trim(), name: String(i.name ?? "").trim(), vendorId: String(i.vendorId ?? "").trim(), bank: String(i.bank ?? "").replace(/\s+/gu, ""), terms: String(i.terms ?? "").trim(), phone: String(i.phone ?? "").trim().slice(0, 25) };
   if (!VENDOR_KEY.test(v.key)) return { ok: false, message: "Enter the vendor key exactly as it appears in the request's vendor field." };
   if (v.name.length === 0 || v.name.length > 120) return { ok: false, message: "Enter the vendor's legal name." };
   if (!/^[0-9A-Za-z-]{6,34}$/u.test(v.bank)) return { ok: false, message: "Enter the bank account number (6 to 34 letters or digits)." };

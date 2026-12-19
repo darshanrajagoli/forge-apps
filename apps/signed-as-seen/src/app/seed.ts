@@ -16,11 +16,11 @@ const FIELD_DEFS = [
   { id: "approver", name: "SAA Approver", type: "com.atlassian.jira.plugin.system.customfieldtypes:multiuserpicker", searcher: "com.atlassian.jira.plugin.system.customfieldtypes:userpickergroupsearcher" },
 ] as const;
 const VENDORS = [
-  { name: "Northwind Traders", id: "VEN-1", bank: "00114417", terms: "Net 30" },
-  { name: "Brightline IT Supply", id: "VEN-2", bank: "00112208", terms: "Net 30" },
-  { name: "Quillon Software", id: "VEN-3", bank: "00119054", terms: "Net 45" },
-  { name: "Tessel Hardware", id: "VEN-4", bank: "00113349", terms: "Net 30" },
-  { name: "Meridian Facilities", id: "VEN-5", bank: "00118815", terms: "Net 60" },
+  { name: "Northwind Traders", id: "VEN-1", bank: "00114417", phone: "+1 555 0142", terms: "Net 30" },
+  { name: "Brightline IT Supply", id: "VEN-2", bank: "00112208", phone: "+1 555 0143", terms: "Net 30" },
+  { name: "Quillon Software", id: "VEN-3", bank: "00119054", phone: "+1 555 0144", terms: "Net 45" },
+  { name: "Tessel Hardware", id: "VEN-4", bank: "00113349", phone: "+1 555 0145", terms: "Net 30" },
+  { name: "Meridian Facilities", id: "VEN-5", bank: "00118815", phone: "+1 555 0146", terms: "Net 60" },
 ];
 const REQUESTS = [
   { summary: "4 x 14\" laptops", amount: 4800, vendor: "Northwind Traders", cost: "CC-210", by: "Priya Nair" },
@@ -101,6 +101,18 @@ export async function assetsUsable(deps: Deps, workspaceId: string | undefined):
   return res.ok;
 }
 
+/** A vendor made before the Phone attribute existed gets its demo number. Only fills an empty value, so a number changed on purpose is never overwritten. */
+async function fillPhone(deps: Deps, base: string, s: SeedState, v: (typeof VENDORS)[number]): Promise<void> {
+  const phoneAttr = s.attrs?.phone;
+  if (phoneAttr === undefined || phoneAttr === "") return;
+  const found = await deps.http("app", "POST", `${base}/object/aql?includeAttributes=true`, { qlQuery: `Key = "${String(s.vendors?.[v.name] ?? "").replace(/"/gu, "")}"` });
+  const object = found.ok ? (found.data?.values as { id?: string | number; attributes?: { objectTypeAttributeId: string; objectAttributeValues: { value?: string }[] }[] }[] | undefined)?.[0] : undefined;
+  if (object?.id === undefined) return;
+  const current = object.attributes?.find((a) => String(a.objectTypeAttributeId) === phoneAttr)?.objectAttributeValues[0]?.value ?? "";
+  if (current !== "") return;
+  await deps.http("app", "PUT", `${base}/object/${encodeURIComponent(String(object.id))}`, { objectTypeId: s.typeId, attributes: [{ objectTypeAttributeId: phoneAttr, objectAttributeValues: [{ value: v.phone }] }] });
+}
+
 /** Put the demo vendors in a Jira Assets schema. Throws if Assets refuses any write. */
 async function assetsVendors(deps: Deps, s: SeedState): Promise<void> {
   const base = `/jsm/assets/workspace/${s.workspaceId}/v1`;
@@ -121,20 +133,24 @@ async function assetsVendors(deps: Deps, s: SeedState): Promise<void> {
   const attrList = must(await deps.http("app", "GET", `${base}/objecttype/${s.typeId}/attributes`), "Assets attributes");
   const attrId: Record<string, string> = {};
   for (const a of attrList.data as { id: string; name: string }[]) attrId[a.name] = String(a.id);
-  for (const name of ["Vendor ID", "Bank account", "Payment terms"]) {
+  for (const name of ["Vendor ID", "Bank account", "Payment terms", "Phone"]) {
     if (attrId[name] !== undefined) continue;
     const created = must(await deps.http("app", "POST", `${base}/objecttypeattribute/${s.typeId}`, { name, type: 0, defaultTypeId: 0 }), "Create attribute");
     attrId[name] = String(created.data.id);
   }
-  s.attrs = { name: attrId.Name ?? "", vendorId: attrId["Vendor ID"] ?? "", bank: attrId["Bank account"] ?? "", terms: attrId["Payment terms"] ?? "" };
+  s.attrs = { name: attrId.Name ?? "", vendorId: attrId["Vendor ID"] ?? "", bank: attrId["Bank account"] ?? "", terms: attrId["Payment terms"] ?? "", phone: attrId.Phone ?? "" };
   s.vendors = s.vendors ?? {};
   for (const v of VENDORS) {
-    if (s.vendors[v.name] !== undefined) continue;
+    if (s.vendors[v.name] !== undefined) {
+      await fillPhone(deps, base, s, v);
+      continue;
+    }
     const created = must(await deps.http("app", "POST", `${base}/object/create`, { objectTypeId: s.typeId, attributes: [
       { objectTypeAttributeId: s.attrs.name, objectAttributeValues: [{ value: v.name }] },
       { objectTypeAttributeId: s.attrs.vendorId, objectAttributeValues: [{ value: v.id }] },
       { objectTypeAttributeId: s.attrs.bank, objectAttributeValues: [{ value: v.bank }] },
       { objectTypeAttributeId: s.attrs.terms, objectAttributeValues: [{ value: v.terms }] },
+      { objectTypeAttributeId: s.attrs.phone ?? "", objectAttributeValues: [{ value: v.phone }] },
     ] }), "Create vendor");
     s.vendors[v.name] = String(created.data.objectKey);
   }
@@ -290,7 +306,7 @@ const RUN: Record<(typeof STEPS)[number], (deps: Deps, s: SeedState, accountId: 
     }
     const list: Record<string, LocalVendor> = {};
     s.vendors = {};
-    for (const v of VENDORS) { list[v.id] = { name: v.name, vendorId: v.id, terms: v.terms, ...hashBank(await installKey(deps), v.bank) }; s.vendors[v.name] = v.id; }
+    for (const v of VENDORS) { list[v.id] = { name: v.name, vendorId: v.id, terms: v.terms, phone: v.phone, ...hashBank(await installKey(deps), v.bank) }; s.vendors[v.name] = v.id; }
     await deps.kv.set(VENDORS_KEY, list);
   },
 
@@ -298,7 +314,7 @@ const RUN: Record<(typeof STEPS)[number], (deps: Deps, s: SeedState, accountId: 
     const f = s.fieldIds ?? {};
     const cfg: SaaConfig = {
       projectKey: s.projectKey ?? "", projectId: s.projectId ?? "", workspaceId: s.workspaceId ?? "", schemaId: s.schemaId ?? "", typeId: s.typeId ?? "",
-      attrs: s.attrs ?? { name: "", vendorId: "", bank: "", terms: "" },
+      attrs: s.attrs ?? { name: "", vendorId: "", bank: "", terms: "", phone: "" },
       fields: { amount: f.amount ?? "", vendor: f.vendor ?? "", cost: f.cost ?? "", approver: f.approver ?? "" },
       authority: 10000, vendors: s.vendors ?? {}, vendorMode: s.vendorMode ?? "assets",
     };
@@ -345,7 +361,7 @@ export async function seedReset(deps: Deps): Promise<{ ok: boolean; note: string
     notes.push(res.ok || res.status === 404 ? "Assets vendors removed" : `Assets vendors not removed (HTTP ${res.status})`);
   }
   for (const key of s.issues ?? []) {
-    for (const prefix of ["saa:entry:", "saa:dec:", "saa:void:", "saa:rcpt:", "saa:lock:"]) await deps.kv.delete(`${prefix}${key}`);
+    for (const prefix of ["saa:entry:", "saa:dec:", "saa:void:", "saa:rcpt:", "saa:lock:", "saa:callback:"]) await deps.kv.delete(`${prefix}${key}`);
     for (const prefix of [`saa:served:${key}:`, `saa:seen:${key}:`]) for (const entry of await deps.kv.list(prefix, 100)) await deps.kv.delete(entry.key);
   }
   // A project the admin pointed the app at stays tracked. Only settings for the seed's own project are cleared.

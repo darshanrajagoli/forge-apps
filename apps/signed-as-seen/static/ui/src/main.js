@@ -91,7 +91,10 @@ function renderPacket() {
   if (p.overLimit) parts.push(h("div", { class: "banner amber" }, `Exceeds your limit ($${p.authority.toLocaleString("en-US")}). You can decline, not approve.`));
 
   const re0 = p.reapproval;
-  if (p.status === "Waiting for approval" && re0 && re0.bankChanged) parts.push(callbackSection(p, re0));
+  if (p.status === "Waiting for approval" && re0 && re0.callbackNeeded) {
+    if (p.people) parts.push(peopleList(p.people));
+    parts.push(callbackSection(p, re0));
+  }
   if (p.status === "Waiting for approval") {
     if (p.canDecide) {
       const why = h("textarea", { id: "why", "aria-label": "Why are you deciding this?", placeholder: "Why? (at least 10 characters)", oninput: (e) => { state.justification = e.target.value; update(); } });
@@ -99,7 +102,7 @@ function renderPacket() {
       const approve = h("button", { class: "primary", id: "approve", onclick: () => decide("approve") }, "Approve");
       const decline = h("button", { class: "danger", id: "decline", onclick: () => decide("decline") }, "Decline");
       const re = p.reapproval;
-      const needCallback = Boolean(re && re.bankChanged && !re.callback);
+      const needCallback = Boolean(re && re.callbackNeeded && !re.callback);
       const blocked = re && re.blockedReason ? re.blockedReason : "";
       const update = () => { const ok = state.justification.trim().length >= 10 && !state.busy; approve.disabled = !ok || p.overLimit || Boolean(blocked) || needCallback; decline.disabled = !ok; };
       update();
@@ -121,7 +124,20 @@ function renderPacket() {
   if (mode === "page") renderVendors();
 }
 
-/** After a bank change: a colleague who is neither the approver nor the person who changed the account phones the vendor and records it. */
+/** The four people kept apart when a callback is needed. */
+function peopleList(people) {
+  const mark = { ok: ["\u2713", "Done"], same: ["\u2715", "Same person"], waiting: ["\u23F2", "Waiting"] };
+  return h("div", { id: "people" }, h("h2", {}, "Four different people"),
+    h("ul", { class: "people", "aria-label": "Four different people" }, people.map((x) => h("li", { class: `person ${x.state}` },
+      h("span", { class: "mark", "aria-hidden": "true" }, mark[x.state][0]),
+      h("span", { class: "role" }, x.role),
+      h("span", { class: "who" }, x.who),
+      h("span", { class: "sr" }, ` (${mark[x.state][1]})`)))));
+}
+
+const sinceText = (iso) => (/^\d{4}-\d{2}-\d{2}/u.test(iso) ? iso.slice(0, 10) : "");
+
+/** When a callback is needed: a colleague who is not the requester, the approver or the person who changed the account phones the vendor and records it. */
 function callbackSection(p, re) {
   const box = [h("h2", {}, "Callback to the vendor")];
   if (re.callback) {
@@ -129,19 +145,24 @@ function callbackSection(p, re) {
     box.push(h("div", { class: "banner green", role: "status" }, h("strong", {}, "Callback recorded"), `${re.callback.contact} confirmed the new account on a number already on file. ${who}`));
     return h("div", { id: "callback" }, box);
   }
-  if (re.youChangedBank) {
-    box.push(h("div", { class: "banner amber", role: "status" }, "You changed the vendor's bank account, so a colleague has to call the vendor back."));
-    return h("div", { id: "callback" }, box);
+  const why = re.reason === "recent_bank_change" ? "The vendor's bank account changed in the last 30 days" : "The bank account changed after the last approval";
+  box.push(h("p", { class: "muted" }, `${why}, so nobody can approve until a colleague phones the vendor and records it here. That colleague cannot be the approver, the person who raised the request, or the person who changed the account.`));
+  const ph = re.callbackPhone;
+  if (ph) {
+    const since = ph.since ? sinceText(ph.since) : "";
+    if (ph.tooNew) box.push(h("div", { class: "banner red", role: "alert" }, h("strong", {}, "Phone number too new"), `${ph.number} changed ${ph.daysAgo === 0 ? "today" : ph.daysAgo === 1 ? "1 day ago" : `${ph.daysAgo} days ago`}. A number has to be on file for at least 14 days before it counts.`));
+    else box.push(h("p", {}, h("strong", {}, `Call ${ph.number}`), since ? `, on file since ${since}` : ", on file since the vendor was added"));
   }
-  box.push(h("p", { class: "muted" }, "The bank account changed, so nobody can approve until a colleague phones the vendor on a number already on file and records it here. That colleague cannot be the approver, or the person who changed the account."));
+  // The person who changed the account sees the rule and the number, but no form: the approve area says why.
+  if (re.youChangedBank) return h("div", { id: "callback" }, box);
   const contact = h("input", { type: "text", id: "cb-contact", autocomplete: "off", placeholder: "Name and role at the vendor", oninput: (e) => { state.contact = e.target.value; sync(); } });
   contact.value = state.contact;
-  const onFile = h("input", { type: "checkbox", id: "cb-onfile", checked: state.onFile, onchange: (e) => { state.onFile = e.target.checked; sync(); } });
+  const onFile = ph ? null : h("input", { type: "checkbox", id: "cb-onfile", checked: state.onFile, onchange: (e) => { state.onFile = e.target.checked; sync(); } });
   const save = h("button", { class: "primary", id: "cb-save", onclick: () => recordCallback() }, "Record callback");
-  function sync() { save.disabled = state.busy || !state.onFile || state.contact.trim().length < 3; }
+  function sync() { save.disabled = state.busy || (!ph && !state.onFile) || (ph && ph.tooNew) || state.contact.trim().length < 3; }
   sync();
   box.push(h("label", { for: "cb-contact" }, "Who at the vendor confirmed it?"), contact,
-    h("label", { class: "check", for: "cb-onfile" }, onFile, " I called a number we had on file before this change, not one from an email or this request."),
+    onFile ? h("label", { class: "check", for: "cb-onfile" }, onFile, " I called a number we had on file before this change, not one from an email or this request.") : null,
     h("div", { class: "actions" }, save));
   if (state.cbNote) box.push(h("div", { class: "banner red", role: "alert" }, state.cbNote));
   return h("div", { id: "callback" }, box);
@@ -151,7 +172,7 @@ async function recordCallback() {
   state.busy = true; state.cbNote = "";
   root.querySelectorAll("button").forEach((b) => { b.disabled = true; });
   try {
-    const r = await call("saa.callback", { hash: state.packet.hash, contact: state.contact, onFile: state.onFile });
+    const r = await call("saa.callback", { hash: state.packet.hash, contact: state.contact, onFile: state.onFile || Boolean(state.packet.reapproval && state.packet.reapproval.callbackPhone) });
     state.busy = false;
     if (r.ok) { state.contact = ""; state.onFile = false; await loadPacket(); return; }
     state.cbNote = r.message || "That did not work.";
@@ -174,11 +195,12 @@ async function renderVendors(target, custom) {
   const msg = h("p", { class: "muted", role: "status" }, vendorNote);
   const intro = custom
     ? "The app checks each request's vendor field against this list. Enter the vendor key exactly as it appears in that field. Only the last four digits of a bank account are kept; the rest is stored as a one-way hash."
-    : "This site does not have Assets access, so the demo keeps its vendors here. Change a vendor's bank account below; an approved request that uses it is voided within seconds.";
+    : "This site does not have Assets access, so the demo keeps its vendors here. Change a vendor's bank account, phone number or both below; an approved request that uses it is voided within seconds, and a changed bank account needs a callback.";
   const rows = res.vendors.map((v) => {
     const input = h("input", { type: "text", "aria-label": `New bank account for ${v.name}`, placeholder: "New account number", autocomplete: "off" });
-    const save = h("button", { onclick: async () => { save.disabled = true; msg.textContent = "Saving..."; try { const r = await invoke("saa.vendors.save", { key: v.key, bank: input.value }); msg.textContent = r.ok ? `Saved. ${v.name} now has a new bank account.` : r.message; if (r.ok) { vendorNote = msg.textContent; renderVendors(target, custom); } } catch { msg.textContent = "Could not save. Try again."; } save.disabled = false; } }, "Save");
-    return h("tr", {}, h("th", { scope: "row" }, `${v.name} (${custom ? v.key : v.vendorId})`), h("td", {}, `Bank account ${v.bankMask}`), h("td", {}, input, " ", save));
+    const phoneInput = h("input", { type: "text", "aria-label": `New phone number for ${v.name}`, placeholder: "New phone number", autocomplete: "off" });
+    const save = h("button", { onclick: async () => { save.disabled = true; msg.textContent = "Saving..."; try { const r = await invoke("saa.vendors.save", { key: v.key, bank: input.value, phone: phoneInput.value }); msg.textContent = r.ok ? `Saved. ${v.name} was updated.` : r.message; if (r.ok) { vendorNote = msg.textContent; renderVendors(target, custom); } } catch { msg.textContent = "Could not save. Try again."; } save.disabled = false; } }, "Save");
+    return h("tr", {}, h("th", { scope: "row" }, `${v.name} (${custom ? v.key : v.vendorId})`), h("td", {}, `Bank account ${v.bankMask}`, h("br"), `Phone ${v.phone || "none"}`), h("td", {}, input, " ", phoneInput, " ", save));
   });
   box.append(h("h2", {}, "Vendor list"), h("p", { class: "muted" }, intro),
     rows.length ? h("table", { "aria-label": "Vendor list" }, h("tbody", {}, rows)) : h("p", { class: "muted" }, "No vendors yet."), msg);
@@ -194,7 +216,7 @@ async function renderVendors(target, custom) {
     } catch { msg.textContent = "Could not add. Try again."; }
     add.disabled = false;
   } }, "Add vendor");
-  box.append(h("h3", {}, "Add a vendor"), field("key", "Vendor key", "As typed in the vendor field"), field("name", "Legal name", "Acme Supplies Ltd"), field("bank", "Bank account number", "Account number or IBAN"), field("terms", "Payment terms", "Net 30"), h("div", { class: "actions" }, add));
+  box.append(h("h3", {}, "Add a vendor"), field("key", "Vendor key", "As typed in the vendor field"), field("name", "Legal name", "Acme Supplies Ltd"), field("bank", "Bank account number", "Account number or IBAN"), field("phone", "Phone number (optional)", "+1 555 0142"), field("terms", "Payment terms", "Net 30"), h("div", { class: "actions" }, add));
 }
 
 async function decide(decision) {

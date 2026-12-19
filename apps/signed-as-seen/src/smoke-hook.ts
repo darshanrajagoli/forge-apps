@@ -2,7 +2,7 @@ import api, { assumeTrustedRoute } from "@forge/api";
 import { forgeDeps } from "./app/platform.js";
 import type { Deps } from "./app/platform.js";
 import { getPacket, refresh, sweep } from "./app/guard.js";
-import { loadConfig, setLocalBank } from "./app/live.js";
+import { loadConfig, setLocalBank, setLocalPhone } from "./app/live.js";
 import { seedReset, seedStatus, seedStep } from "./app/seed.js";
 
 interface HookRequest { body?: string }
@@ -26,6 +26,7 @@ export async function run(req: HookRequest = {}): Promise<HookResult> {
     switch (spec.op) {
       case "seed-step": return json(await seedStep(deps, spec.accountId ?? ""));
       case "seed-force-local": { const st = await deps.kv.get<Record<string, unknown>>("saa:seed") ?? {}; await deps.kv.set("saa:seed", { ...st, vendorMode: "local" }); return json({ ok: true }); }
+      case "vendor-phone-set": return json({ ok: await setLocalPhone(deps, key, spec.accountId ?? "") });
       case "vendor-set": return json({ ok: await setLocalBank(deps, key, spec.accountId ?? "") });
       case "seed-status": return json(await seedStatus(deps));
       case "seed-reset": return json(await seedReset(deps));

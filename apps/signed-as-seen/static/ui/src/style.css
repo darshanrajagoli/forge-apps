@@ -64,3 +64,13 @@ label.check input { margin-top: 3px; }
 .lozenge { display: inline-block; padding: 0 var(--ds-space-050, 4px); border-radius: 3px; font: 600 11px/16px var(--f-body); text-transform: uppercase; }
 .lozenge.green { background: var(--ds-background-success, #dcfff1); color: var(--ds-text-success, #216e4e); }
 .lozenge.red { background: var(--ds-background-danger, #ffeceb); color: var(--ds-text-danger, #ae2e24); }
+
+.people { list-style: none; margin: var(--ds-space-100, 8px) 0; padding: 0; max-width: 560px; }
+.people .person { display: grid; grid-template-columns: 24px 1fr auto; gap: var(--ds-space-100, 8px); align-items: center; padding: var(--ds-space-100, 8px) 0; border-bottom: 1px solid var(--ds-border, #0b120f24); }
+.people .mark { font-weight: 700; text-align: center; }
+.people .ok .mark { color: var(--ds-icon-success, #4c6b1f); }
+.people .same .mark { color: var(--ds-icon-danger, #c9372c); }
+.people .waiting .mark { color: var(--ds-icon-subtle, #505258); }
+.people .who { color: var(--ds-text-subtle, #505258); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#callback p { max-width: 560px; }

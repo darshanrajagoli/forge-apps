@@ -11,7 +11,7 @@ export interface SaaConfig {
   workspaceId: string;
   schemaId: string;
   typeId: string;
-  attrs: { name: string; vendorId: string; bank: string; terms: string };
+  attrs: { name: string; vendorId: string; bank: string; terms: string; phone?: string };
   fields: { amount: string; vendor: string; cost: string; approver: string };
   authority: number;
   vendors: Record<string, string>;
@@ -23,12 +23,14 @@ export interface SaaConfig {
 
 export const VENDORS_KEY = "saa:vendors";
 /** A vendor kept in the app (only when the Assets API is not available). The bank account is a keyed hash plus the last 4 characters; the full number is never stored. */
-export interface LocalVendor { name: string; vendorId: string; bankHmac: string; bankLast4: string; terms: string }
+export interface LocalVendor { name: string; vendorId: string; bankHmac: string; bankLast4: string; terms: string; phone?: string; /** When the phone number last changed. Undefined = since the vendor was added. */ phoneAt?: string }
 type StoredVendor = Partial<LocalVendor> & { name: string; vendorId: string; terms: string; bank?: string };
 
 export function hashBank(key: string, raw: string): { bankHmac: string; bankLast4: string } {
   return { bankHmac: hmacHex(key, `val:${raw}`), bankLast4: raw.slice(-4) };
 }
+
+const phoneOf = (v: { phone?: string; phoneAt?: string }): { phone?: string; phoneAt?: string } => ({ ...(v.phone === undefined || v.phone === "" ? {} : { phone: v.phone }), ...(v.phoneAt === undefined ? {} : { phoneAt: v.phoneAt }) });
 
 /** Read the vendor list. Records written by older versions that still hold a raw number are converted to hash plus last 4 and rewritten. */
 export async function readLocalVendors(deps: Deps): Promise<Record<string, LocalVendor>> {
@@ -38,9 +40,9 @@ export async function readLocalVendors(deps: Deps): Promise<Record<string, Local
   const out: Record<string, LocalVendor> = {};
   for (const [id, v] of Object.entries(stored)) {
     if (v.bank !== undefined) {
-      out[id] = { name: v.name, vendorId: v.vendorId, terms: v.terms, ...hashBank(key, v.bank) };
+      out[id] = { name: v.name, vendorId: v.vendorId, terms: v.terms, ...hashBank(key, v.bank), ...phoneOf(v) };
       changed = true;
-    } else out[id] = { name: v.name, vendorId: v.vendorId, terms: v.terms, bankHmac: v.bankHmac ?? "", bankLast4: v.bankLast4 ?? "" };
+    } else out[id] = { name: v.name, vendorId: v.vendorId, terms: v.terms, bankHmac: v.bankHmac ?? "", bankLast4: v.bankLast4 ?? "", ...phoneOf(v) };
   }
   if (changed) await deps.kv.set(VENDORS_KEY, out);
   return out;
@@ -57,12 +59,21 @@ export async function setLocalBank(deps: Deps, vendorKey: string, rawBank: strin
   return true;
 }
 
+/** Change a local vendor's phone number and remember when. */
+export async function setLocalPhone(deps: Deps, vendorKey: string, phone: string): Promise<boolean> {
+  const all = await readLocalVendors(deps);
+  const v = all[vendorKey];
+  if (v === undefined) return false;
+  await deps.kv.set(VENDORS_KEY, { ...all, [vendorKey]: { ...v, phone, phoneAt: deps.clock.now().toISOString() } });
+  return true;
+}
+
 /** Add a vendor to the app's own list (used on sites without Assets, or on a project an admin chose). The bank number is hashed here and then discarded. */
-export async function addLocalVendor(deps: Deps, v: { key: string; name: string; vendorId: string; bank: string; terms: string }): Promise<boolean> {
+export async function addLocalVendor(deps: Deps, v: { key: string; name: string; vendorId: string; bank: string; terms: string; phone?: string }): Promise<boolean> {
   const all = await readLocalVendors(deps);
   if (all[v.key] !== undefined) return false;
   const key = await installKey(deps);
-  await deps.kv.set(VENDORS_KEY, { ...all, [v.key]: { name: v.name, vendorId: v.vendorId, terms: v.terms, ...hashBank(key, v.bank) } });
+  await deps.kv.set(VENDORS_KEY, { ...all, [v.key]: { name: v.name, vendorId: v.vendorId, terms: v.terms, ...hashBank(key, v.bank), ...(v.phone === undefined || v.phone === "" ? {} : { phone: v.phone }) } });
   return true;
 }
 
@@ -82,7 +93,7 @@ export interface LiveRead {
   hashed: HashedSnapshot;
   status: string;
   amount: number;
-  vendor: { key: string; name: string; bankMask: string; vendorId: string; terms: string } | null;
+  vendor: { key: string; name: string; bankMask: string; vendorId: string; terms: string; phone?: string } | null;
   fields: { label: string; value: string }[];
   attachments: { name: string; size: number }[];
   summary: string;
@@ -91,6 +102,10 @@ export interface LiveRead {
   vendorObjectId?: string;
   /** Keyed hash of the vendor's bank account, used to check a payment file. Never sent to the browser. */
   bankHmac?: string;
+  /** Who raised the request. Read live for the self-approval rule; never hashed and never stored. */
+  reporter?: { accountId: string; displayName?: string };
+  /** Local vendors only: when the phone number last changed (undefined = since the vendor was added). */
+  phoneAt?: string;
 }
 
 interface AssetValue { objectTypeAttributeId: string; objectAttributeValues: { value?: string }[] }
@@ -98,7 +113,7 @@ interface AssetValue { objectTypeAttributeId: string; objectAttributeValues: { v
 /** Read the request and the vendor's Assets record right now (never cached) and hash exactly what an approver would see. */
 export async function readLive(deps: Deps, cfg: SaaConfig, issueKey: string): Promise<LiveRead | { error: string }> {
   const ids = [cfg.fields.amount, cfg.fields.vendor, cfg.fields.cost];
-  const issue = await deps.http("app", "GET", `/rest/api/3/issue/${encodeURIComponent(issueKey)}?fields=summary,status,issuetype,attachment,${ids.join(",")}`);
+  const issue = await deps.http("app", "GET", `/rest/api/3/issue/${encodeURIComponent(issueKey)}?fields=summary,status,issuetype,attachment,reporter,${ids.join(",")}`);
   if (!issue.ok) return { error: `ISSUE_${issue.status}` };
   const f = issue.data.fields as Record<string, unknown>;
   const summary = String(f.summary ?? "");
@@ -111,11 +126,13 @@ export async function readLive(deps: Deps, cfg: SaaConfig, issueKey: string): Pr
   let vendor: LiveRead["vendor"] = null;
   let vendorObjectId: string | undefined;
   let bankHmac: string | undefined;
+  let phoneAt: string | undefined;
   const assets: NonNullable<SnapshotInput["assets"]> = [];
   if (vendorKey.length > 0 && cfg.vendorMode === "local") {
     const local = (await readLocalVendors(deps))[vendorKey];
     if (local !== undefined) {
-      vendor = { key: vendorKey, name: local.name, bankMask: `••${local.bankLast4}`, vendorId: local.vendorId, terms: local.terms };
+      vendor = { key: vendorKey, name: local.name, bankMask: `••${local.bankLast4}`, vendorId: local.vendorId, terms: local.terms, ...(local.phone === undefined ? {} : { phone: local.phone }) };
+      phoneAt = local.phoneAt;
       bankHmac = local.bankHmac;
       assets.push({ objectKey: vendorKey, attrs: {
         "Legal name": { value: local.name },
@@ -134,6 +151,8 @@ export async function readLive(deps: Deps, cfg: SaaConfig, issueKey: string): Pr
       const bank = val(cfg.attrs.bank);
       bankHmac = hashBank(await installKey(deps), bank.replace(/\s+/gu, "")).bankHmac;
       vendor = { key: vendorKey, name: val(cfg.attrs.name), bankMask: `••${bank.slice(-4)}`, vendorId: val(cfg.attrs.vendorId), terms: val(cfg.attrs.terms) };
+      const phone = cfg.attrs.phone === undefined || cfg.attrs.phone === "" ? "" : val(cfg.attrs.phone).trim();
+      if (phone !== "") vendor.phone = phone;
       assets.push({ objectKey: vendorKey, attrs: {
         "Legal name": { value: vendor.name },
         "Vendor ID": { value: vendor.vendorId },
@@ -155,7 +174,10 @@ export async function readLive(deps: Deps, cfg: SaaConfig, issueKey: string): Pr
     attachments,
   };
   const hashed = await buildSnapshot(input, await installKey(deps));
+  const rep = f.reporter as { accountId?: string; displayName?: string } | null | undefined;
   return {
+    ...(rep?.accountId === undefined ? {} : { reporter: { accountId: rep.accountId, ...(rep.displayName === undefined ? {} : { displayName: rep.displayName }) } }),
+    ...(phoneAt === undefined ? {} : { phoneAt }),
     hashed, status, amount, vendor, summary, costCentre,
     ...(vendorObjectId === undefined ? {} : { vendorObjectId }),
     ...(bankHmac === undefined ? {} : { bankHmac }),
