@@ -10,6 +10,8 @@ The FBI's 2025 Internet Crime Report lists $3,046,598,558 in reported losses fro
 
 Doesn't Jira already lock approved requests? It does, but only after you approve. It cannot stop an edit made while you are reading, and it cannot see the vendor's bank account in Assets, Jira's asset list. Payments teams confirm bank changes by calling the vendor. Signed As Seen makes that call a step the new approval waits for. Signed As Seen protects the other signature, the manager's: their yes never outlives a change they didn't see.
 
+Already checking new bank accounts? Keep doing it. A payee check confirms that a vendor's new account is real and that someone other than the requester verified it. It does not look at the approval: raise $4,800 to $48,000, paid to the same verified account, and an account check alone lets it through. Signed As Seen guards the signature itself. If anything the approver saw changes, the amount or the account, the approval stops counting until they see it again.
+
 ![The approval packet for request FIN-1 refuses the approval: a red "Changed while you were reading" panel shows the amount went from $4,800 to $48,000 and says nothing was recorded.](docs/img/hero.png)
 
 ## Try it
