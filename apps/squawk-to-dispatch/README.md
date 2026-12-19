@@ -2,6 +2,8 @@
 
 Squawk to Dispatch lets a night-shift maintenance controller open a pilot's "landing light out" note and see on one screen whether that plane can still fly the 6 a.m. run, until when, and which plane can take the run if it can't.
 
+**Demo video (1:47):** https://youtu.be/V0nxDFGlytk
+
 5 a.m. at a small cargo airline. A pilot writes "left landing light out" in the logbook. The maintenance controller on shift has about an hour to work out, from a binder and a spreadsheet, whether the plane may fly with it broken, for how many days, and whether a second fault changes the answer. Count one day wrong and a good plane sits on the ground, or a plane that shouldn't fly takes off.
 
 **Is software deciding whether a plane can fly?** No. It counts the days and checks the airline's approved list of what may be broken. The licensed person decides and signs. Atlassian's AI assistant, Rovo, only quotes that check and can't change a plane's status.

@@ -2,6 +2,8 @@
 
 Letter to File lets a regulatory lead go through every change in a Jira release with FDA's own questions already answered from the team's own words, and decide which changes need a new FDA review and which only need a note in the company's file.
 
+**Demo video (2:15):** https://youtu.be/uUXxEGRdhfY
+
 ![Release 4.2 in Letter to File: the banner says the release can't ship yet, and the retraining change is marked "Needs 510(k) review, outside the agreed plan".](docs/img/hero.png)
 
 **Decision support, not regulatory advice. The regulatory lead decides.** Fictional sample devices. Not an FDA-validated system; no 21 CFR Part 11 claim.

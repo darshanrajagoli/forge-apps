@@ -2,6 +2,8 @@
 
 Your approval only counts for what you saw. If the amount or the vendor's bank account changes, the approval is voided and comes back to you, and "Mark paid" is refused until it does.
 
+**Demo video (1:30):** https://youtu.be/ld_heng8gA4
+
 You approve a $4,800 laptop order from a vendor you have used for years. Before it is paid, someone changes the amount to $48,000, or changes the vendor's bank account to a stranger's. Jira still shows your name next to "Approved".
 
 The FBI's 2025 Internet Crime Report lists $3,046,598,558 in reported losses from business email compromise, a scam aimed at companies that pay suppliers (page 26; the exact quote is in docs/CLAIMS.md).
