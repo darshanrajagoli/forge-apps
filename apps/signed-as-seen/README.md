@@ -31,4 +31,5 @@ To check an exported receipt file offline, run `node scripts/verify-receipt.mjs 
 - Data is in Forge storage. No external services, no AI.
 - Measured on six ways a request can change after you looked: Jira's lock stops three of them. Signed As Seen catches two of those three in the browser and the third provisionally. See docs/LOCK_MATRIX.md and docs/CLAIMS.md.
 - "Mark paid" is refused if the approval no longer matches what the approver saw (a workflow validator the demo setup attaches itself). After a change, the person who made it cannot give the new approval, and after a bank account change the approver ticks that they phoned the vendor on a number we already had.
-- Not built yet: attachments. Today it watches the demo project it sets up.
+- Your own project: the admin page has **Use an existing project**. Pick a service project and its amount, vendor, cost centre and approver fields, then add vendors to the app's own list (bank accounts stored as a hash plus the last 4 digits). The workflow needs the two statuses and the Void approval step named on that page, and the paid gate validator on your pay step. Nothing in the project is changed or deleted.
+- Not built yet: attachments.

@@ -348,9 +348,14 @@ export async function seedReset(deps: Deps): Promise<{ ok: boolean; note: string
     for (const prefix of ["saa:entry:", "saa:dec:", "saa:void:", "saa:rcpt:", "saa:lock:"]) await deps.kv.delete(`${prefix}${key}`);
     for (const prefix of [`saa:served:${key}:`, `saa:seen:${key}:`]) for (const entry of await deps.kv.list(prefix, 100)) await deps.kv.delete(entry.key);
   }
-  await deps.kv.delete(VENDORS_KEY);
+  // A project the admin pointed the app at stays tracked. Only settings for the seed's own project are cleared.
+  const cfg = await loadConfig(deps);
+  const keepConfig = cfg?.custom === true && cfg.projectKey !== s.projectKey;
+  if (!keepConfig) {
+    await deps.kv.delete(VENDORS_KEY);
+    await deps.kv.delete(CFG_KEY);
+  }
   await deps.kv.delete(SEED_KEY);
-  await deps.kv.delete(CFG_KEY);
   return { ok: true, note: notes.join("; ") };
 }
 

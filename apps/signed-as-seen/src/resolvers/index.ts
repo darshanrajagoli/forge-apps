@@ -1,4 +1,5 @@
 import ResolverModule from "@forge/resolver";
+import { configOptionsAsAdmin, configureAsAdmin, addVendorAsAdmin, isAdmin } from "../app/configure.js";
 import { decide, getPacket, refresh } from "../app/guard.js";
 import { loadConfig, readLocalVendors, setLocalBank } from "../app/live.js";
 import { forgeDeps } from "../app/platform.js";
@@ -25,11 +26,6 @@ async function keyOf(deps: Deps, req: Req): Promise<string> {
 async function untracked(deps: Deps, key: string): Promise<boolean> {
   const cfg = await loadConfig(deps);
   return cfg === undefined || !key.startsWith(`${cfg.projectKey}-`);
-}
-
-async function isAdmin(deps: Deps): Promise<boolean> {
-  const res = await deps.http("user", "GET", "/rest/api/3/mypermissions?permissions=ADMINISTER");
-  return res.ok && res.data?.permissions?.ADMINISTER?.havePermission === true;
 }
 
 resolver.define("saa.packet", async (req: Req) => {
@@ -76,13 +72,23 @@ resolver.define("saa.seed.reset", async () => {
   return seedReset(deps);
 });
 
+resolver.define("saa.configOptions", async () => {
+  const deps = forgeDeps();
+  return configOptionsAsAdmin(deps);
+});
+
+resolver.define("saa.configure", async (req: Req) => {
+  const deps = forgeDeps();
+  return configureAsAdmin(deps, req.payload);
+});
+
 /** The vendor list shown on sites where Assets is not available (admins only to change). Bank numbers are never sent back, only the last 4 digits. */
 resolver.define("saa.vendors.list", async () => {
   const deps = forgeDeps();
   const cfg = await loadConfig(deps);
   if (cfg === undefined || cfg.vendorMode !== "local") return { mode: "assets", vendors: [] };
   const all = await readLocalVendors(deps);
-  return { mode: "local", vendors: Object.entries(all).map(([key, v]) => ({ key, name: v.name, vendorId: v.vendorId, bankMask: `••${v.bankLast4}`, terms: v.terms })) };
+  return { mode: "local", custom: cfg.custom === true, vendors: Object.entries(all).map(([key, v]) => ({ key, name: v.name, vendorId: v.vendorId, bankMask: `••${v.bankLast4}`, terms: v.terms })) };
 });
 
 resolver.define("saa.vendors.save", async (req: Req) => {
@@ -96,5 +102,7 @@ resolver.define("saa.vendors.save", async (req: Req) => {
   if (!(await setLocalBank(deps, key, bank, req.context.accountId))) return { ok: false, message: "Unknown vendor." };
   return { ok: true };
 });
+
+resolver.define("saa.vendors.add", async (req: Req) => addVendorAsAdmin(forgeDeps(), req.payload));
 
 export const handler = resolver.getDefinitions();

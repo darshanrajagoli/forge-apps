@@ -121,19 +121,37 @@ function renderPacket() {
 }
 
 let vendorNote = "";
-async function renderVendors() {
+async function renderVendors(target, custom) {
   let res;
   try { res = await invoke("saa.vendors.list"); } catch { return; }
-  const box = root.querySelector("#vendors");
+  const box = target || root.querySelector("#vendors");
   if (!box || res.mode !== "local") return;
   box.replaceChildren();
+  if (custom === undefined) custom = res.custom === true;
   const msg = h("p", { class: "muted", role: "status" }, vendorNote);
-  box.append(h("h2", {}, "Vendor list"), h("p", { class: "muted" }, "This site does not have Assets access, so the demo keeps its vendors here. Change a vendor's bank account below; an approved request that uses it is voided within seconds."),
-    h("table", { "aria-label": "Vendor list" }, h("tbody", {}, res.vendors.map((v) => {
-      const input = h("input", { type: "text", "aria-label": `New bank account for ${v.name}`, placeholder: "New account number", autocomplete: "off" });
-      const save = h("button", { onclick: async () => { save.disabled = true; msg.textContent = "Saving..."; try { const r = await invoke("saa.vendors.save", { key: v.key, bank: input.value }); msg.textContent = r.ok ? `Saved. ${v.name} now has a new bank account.` : r.message; if (r.ok) { vendorNote = msg.textContent; renderVendors(); } } catch { msg.textContent = "Could not save. Try again."; } save.disabled = false; } }, "Save");
-      return h("tr", {}, h("th", { scope: "row" }, `${v.name} (${v.vendorId})`), h("td", {}, `Bank account ${v.bankMask}`), h("td", {}, input, " ", save));
-    }))), msg);
+  const intro = custom
+    ? "The app checks each request's vendor field against this list. Enter the vendor key exactly as it appears in that field. Only the last four digits of a bank account are kept; the rest is stored as a one-way hash."
+    : "This site does not have Assets access, so the demo keeps its vendors here. Change a vendor's bank account below; an approved request that uses it is voided within seconds.";
+  const rows = res.vendors.map((v) => {
+    const input = h("input", { type: "text", "aria-label": `New bank account for ${v.name}`, placeholder: "New account number", autocomplete: "off" });
+    const save = h("button", { onclick: async () => { save.disabled = true; msg.textContent = "Saving..."; try { const r = await invoke("saa.vendors.save", { key: v.key, bank: input.value }); msg.textContent = r.ok ? `Saved. ${v.name} now has a new bank account.` : r.message; if (r.ok) { vendorNote = msg.textContent; renderVendors(target, custom); } } catch { msg.textContent = "Could not save. Try again."; } save.disabled = false; } }, "Save");
+    return h("tr", {}, h("th", { scope: "row" }, `${v.name} (${custom ? v.key : v.vendorId})`), h("td", {}, `Bank account ${v.bankMask}`), h("td", {}, input, " ", save));
+  });
+  box.append(h("h2", {}, "Vendor list"), h("p", { class: "muted" }, intro),
+    rows.length ? h("table", { "aria-label": "Vendor list" }, h("tbody", {}, rows)) : h("p", { class: "muted" }, "No vendors yet."), msg);
+  if (!custom) return;
+  const f = {};
+  const field = (k, label, ph) => { f[k] = h("input", { type: "text", id: `v-${k}`, placeholder: ph, autocomplete: "off" }); return h("div", {}, h("label", { for: `v-${k}` }, label), f[k]); };
+  const add = h("button", { class: "primary", onclick: async () => {
+    add.disabled = true; msg.textContent = "Adding...";
+    try {
+      const r = await invoke("saa.vendors.add", Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value])));
+      msg.textContent = r.message;
+      if (r.ok) { vendorNote = r.message; renderVendors(target, custom); return; }
+    } catch { msg.textContent = "Could not add. Try again."; }
+    add.disabled = false;
+  } }, "Add vendor");
+  box.append(h("h3", {}, "Add a vendor"), field("key", "Vendor key", "As typed in the vendor field"), field("name", "Legal name", "Acme Supplies Ltd"), field("bank", "Bank account number", "Account number or IBAN"), field("terms", "Payment terms", "Net 30"), h("div", { class: "actions" }, add));
 }
 
 async function decide(decision) {
@@ -156,25 +174,74 @@ async function decide(decision) {
 
 // ---------------------------------------------------------------- admin page (demo site setup)
 async function renderAdmin() {
+  const ok = await renderAdminMain();
+  if (ok) await renderProjectSection();
+}
+
+let projectNote = "";
+async function renderProjectSection() {
+  let o;
+  try { o = await invoke("saa.configOptions"); } catch { return; }
+  if (o.forbidden) return;
+  const box = h("div", { id: "project" });
+  root.append(box);
+  const current = o.current ? h("p", { class: "muted" }, `Tracking project ${o.current.projectKey}.`) : h("p", { class: "muted" }, "No project is tracked yet.");
+  if (!o.ok) { box.append(h("h2", {}, "Use an existing project"), errorBox(o.message || "Could not load your projects.")); return; }
+  const options = (list, none) => [h("option", { value: "" }, none), ...list.map((x) => h("option", { value: x.value }, x.label))];
+  const project = h("select", { id: "proj", "aria-label": "Project" }, options(o.projects.map((p) => ({ value: p.key, label: `${p.name} (${p.key})` })), "Choose a project"));
+  const picks = {};
+  const rows = [["amount", "Amount field", "number"], ["vendor", "Vendor field", "text"], ["cost", "Cost centre field", "text"], ["approver", "Approver field", "user"]].map(([k, label, kind]) => {
+    const sel = h("select", { id: `f-${k}`, "aria-label": label }, options(o.fields.filter((f) => f.kind === kind).map((f) => ({ value: f.id, label: f.name })), "Choose a field"));
+    picks[k] = sel;
+    return h("div", {}, h("label", { for: `f-${k}` }, label), sel);
+  });
+  if (o.current) {
+    project.value = o.current.projectKey;
+    for (const [k, sel] of Object.entries(picks)) sel.value = (o.current.fields || {})[k] || "";
+  }
+  const msg = h("p", { class: "muted", role: "status" }, projectNote);
+  const save = h("button", { class: "primary", onclick: async () => {
+    save.disabled = true; msg.textContent = "Saving...";
+    try {
+      const r = await invoke("saa.configure", { projectKey: project.value, fields: Object.fromEntries(Object.entries(picks).map(([k, el]) => [k, el.value])) });
+      projectNote = r.message;
+      if (r.ok) { await renderAdmin(); return; }
+      msg.textContent = r.message;
+    } catch { msg.textContent = "Could not save. Try again."; }
+    save.disabled = false;
+  } }, "Save project");
+  box.append(h("h2", {}, "Use an existing project"), current,
+    h("p", { class: "muted" }, "Pick a service project and the four fields that hold the amount, vendor, cost centre and approver. Nothing in the project is changed or deleted. Vendors come from the app's own list."),
+    h("p", { class: "muted" }, "The project's workflow needs an approval step on a status named \"Waiting for approval\", a status named \"Ready to pay\", and a transition from \"Ready to pay\" back to approval named \"Void approval\". To lock payment, add the \"Signed As Seen paid gate\" validator to the step that marks a request paid. The demo project is set up this way."),
+    h("label", { for: "proj" }, "Project"), project, ...rows, h("div", { class: "actions" }, save), msg);
+  if (o.current && o.current.custom) {
+    const vbox = h("div", { id: "admin-vendors" });
+    root.append(vbox);
+    await renderVendors(vbox, true);
+  }
+}
+
+async function renderAdminMain() {
   mount(h("h1", {}, "Signed As Seen"), skeleton());
   let s;
-  try { s = await invoke("saa.seed.status"); } catch { mount(h("h1", {}, "Signed As Seen"), errorBox("Could not reach the app.", renderAdmin)); return; }
-  if (s.forbidden) { mount(h("h1", {}, "Signed As Seen"), h("p", { class: "muted" }, "Only a Jira site admin can set up the demo site.")); return; }
+  try { s = await invoke("saa.seed.status"); } catch { mount(h("h1", {}, "Signed As Seen"), errorBox("Could not reach the app.", renderAdmin)); return false; }
+  if (s.forbidden) { mount(h("h1", {}, "Signed As Seen"), h("p", { class: "muted" }, "Only a Jira site admin can set up the demo site.")); return false; }
   const head = [h("h1", {}, "Signed As Seen"), h("p", { class: "muted sub" }, "Your approval only counts for what you saw. If the amount or the vendor's bank account changes, the approval is voided and comes back to you, and Mark paid is refused until it does.")];
   if (s.state === "done") {
     mount(head, h("div", { class: "banner green" }, h("strong", {}, "Demo site is ready"), s.vendorMode === "local" ? "Five purchase requests, and a vendor list on the request page (this site does not allow the Assets API)." : "Five purchase requests and a vendor list in Assets, Jira's asset database."),
       h("div", { class: "actions" }, h("button", { class: "primary", id: "open", onclick: () => router.navigate({ target: "module", moduleKey: "saa-page" }) }, "Open request #1")),
       h("details", { class: "more" }, h("summary", {}, "More"), h("p", {}, h("button", { class: "link", onclick: reset }, "Reset demo data"))));
-    return;
+    return true;
   }
   if (s.state === "failed") {
     mount(head, h("div", { class: "banner red", role: "alert" }, h("strong", {}, "Setup did not finish"), s.error || "A step failed."), h("div", { class: "actions" }, h("button", { class: "primary", onclick: runSeed }, "Resume setup")),
       h("details", { class: "more" }, h("summary", {}, "More"), h("p", {}, h("button", { class: "link", onclick: reset }, "Reset demo data"))));
-    return;
+    return true;
   }
   mount(head, h("h2", {}, "Set up demo site"),
     h("p", {}, "Creates a Finance Requests project with five purchase requests waiting for your approval, and a vendor list (in Assets when your site allows it). Takes about a minute."),
     h("div", { class: "actions" }, h("button", { class: "primary", id: "seed", onclick: runSeed }, "Set up demo site")));
+  return true;
 }
 
 async function runSeed() {

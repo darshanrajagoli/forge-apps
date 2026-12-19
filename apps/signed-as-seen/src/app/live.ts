@@ -17,6 +17,8 @@ export interface SaaConfig {
   vendors: Record<string, string>;
   /** "assets" = the vendor's record lives in Assets; "local" = this site has no Assets API access, so vendors live in the app's own list. */
   vendorMode?: "assets" | "local";
+  /** True when an admin pointed the app at an existing project (not created by the demo seed). Demo reset leaves it alone. */
+  custom?: boolean;
 }
 
 export const VENDORS_KEY = "saa:vendors";
@@ -52,6 +54,15 @@ export async function setLocalBank(deps: Deps, vendorKey: string, rawBank: strin
   const key = await installKey(deps);
   await deps.kv.set(VENDORS_KEY, { ...all, [vendorKey]: { ...v, ...hashBank(key, rawBank) } });
   if (accountId !== undefined) await deps.kv.set(bankByKey(vendorKey), { pid: pid(key, accountId), at: deps.clock.now().toISOString() } satisfies BankEdit);
+  return true;
+}
+
+/** Add a vendor to the app's own list (used on sites without Assets, or on a project an admin chose). The bank number is hashed here and then discarded. */
+export async function addLocalVendor(deps: Deps, v: { key: string; name: string; vendorId: string; bank: string; terms: string }): Promise<boolean> {
+  const all = await readLocalVendors(deps);
+  if (all[v.key] !== undefined) return false;
+  const key = await installKey(deps);
+  await deps.kv.set(VENDORS_KEY, { ...all, [v.key]: { name: v.name, vendorId: v.vendorId, terms: v.terms, ...hashBank(key, v.bank) } });
   return true;
 }
 
