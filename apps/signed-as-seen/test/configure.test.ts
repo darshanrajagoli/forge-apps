@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fixedClock, memoryKv } from "@forge-core/core-common";
 import type { Deps, Http } from "../src/app/platform.js";
 import { addVendorAsAdmin, configOptionsAsAdmin, configureAsAdmin } from "../src/app/configure.js";
-import { loadConfig, readLocalVendors } from "../src/app/live.js";
+import { loadConfig, readLocalVendors, setLocalBank } from "../src/app/live.js";
 import type { SaaConfig } from "../src/app/live.js";
 import { seedReset } from "../src/app/seed.js";
 
@@ -110,5 +110,15 @@ describe("seed reset safety", () => {
     await deps.kv.set("saa:cfg", { projectKey: "FIN" } as SaaConfig);
     await seedReset(deps);
     expect(await loadConfig(deps)).toBeUndefined();
+  });
+  it("forgets who changed a bank account, so a re-run starts clean", async () => {
+    const { deps } = make();
+    await deps.kv.set("saa:seed", { done: [], projectKey: "FIN", issues: [] });
+    await deps.kv.set("saa:cfg", { projectKey: "FIN", vendorMode: "local" } as SaaConfig);
+    await addVendorAsAdmin(deps, { key: "VEN-1", name: "Northwind Traders", bank: "00114417" });
+    expect(await setLocalBank(deps, "VEN-1", "00119902", "acct-judge")).toBe(true);
+    expect(await deps.kv.get("saa:bankby:VEN-1")).toBeDefined();
+    await seedReset(deps);
+    expect(await deps.kv.get("saa:bankby:VEN-1")).toBeUndefined();
   });
 });

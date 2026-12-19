@@ -1,6 +1,5 @@
 /* eslint-disable */
 // @ts-nocheck
-/* eslint-disable */
 import { call } from "./api";
 import { h } from "./dom";
 

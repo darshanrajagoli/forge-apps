@@ -18,5 +18,5 @@
 Limits: 7 sample changes is a small, fictional set; the graph encodes our reading of FDA's 2017 guidance (encoding not yet expert-reviewed).
 
 ## Sourced
-- FDA guidance, "Deciding When to Submit a 510(k) for a Software Change to an Existing Device" (Oct 2017): https://www.fda.gov/media/99785/download (questions Q1-Q4, Section VI, Figure 1). Quote needed before any wording is printed on a public page.
-- Any 510(k) fee, review-time figure or warning-letter reference: NOT yet verified from fda.gov. None is used. If nothing is verified by Dec 16, the hook carries no number.
+- FDA guidance, "Deciding When to Submit a 510(k) for a Software Change to an Existing Device" (Oct 2017): https://www.fda.gov/media/99785/download (questions Q1-Q4, Section VI, Figure 1).
+- No 510(k) fee, review-time figure or warning-letter reference is used anywhere.

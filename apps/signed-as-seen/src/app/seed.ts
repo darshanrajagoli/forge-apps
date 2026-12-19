@@ -370,6 +370,7 @@ export async function seedReset(deps: Deps): Promise<{ ok: boolean; note: string
   if (!keepConfig) {
     await deps.kv.delete(VENDORS_KEY);
     await deps.kv.delete(CFG_KEY);
+    for (const e of await deps.kv.list("saa:bankby:", 100)) await deps.kv.delete(e.key);
   }
   await deps.kv.delete(SEED_KEY);
   return { ok: true, note: notes.join("; ") };

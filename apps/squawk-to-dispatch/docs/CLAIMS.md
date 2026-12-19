@@ -7,7 +7,7 @@
 | Install to value: about 45 s to install on a fresh site, and about 8 s from pressing Seed demo data to the Fleet board (measured 2026-12-09, site B, fresh admin, production 2.0.0) | README, listing | Timed by hand in a browser on a fresh site, 2026-12-09. Single run, rounded; not an average. |
 | Wow squawk "N208QX left landing light inop" gives Landing lights (33-01) first | Video, README | `test/match.test.ts` "wow squawk" |
 | The same pilot phrase always gives the same list (deterministic, no language model in the app) | Technical Implementation | Matcher is plain code in `src/match/matcher.ts`; manifest has no `llm`, egress or containers (`pnpm check:manifest`). |
-| Seed gives 3 green and 5 amber planes at any seed time before 22:00 local | Devpost testing steps | `test/engine.test.ts` "seed" cases (4 seed times) |
+| Seed gives 3 green and 5 amber planes at any seed time | Devpost testing steps | `test/engine.test.ts` "seed" and "late-evening seed" cases (6 seed times, including 21:10 and 23:00 Chicago) |
 | Loop: report -> amber with deadline -> second report -> red "required 1, operative 0" -> moving the run to a green plane | Video, README | `test/engine.test.ts` "the report-to-dispatch loop" |
 | Repair intervals B 3, C 10, D 120 days; day of discovery not counted; deadline 23:59 operator-local | Docs | `test/engine.test.ts` "time and expiry". Interval values are the sample data's own, fictional and modelled on the public FAA MMEL structure (the term MMEL is used only in docs, never on the app screens); not FAA text. |
 | No sourced real-world number about the problem is claimed | Anywhere | Deliberately none. Add only with URL plus exact quote. |
