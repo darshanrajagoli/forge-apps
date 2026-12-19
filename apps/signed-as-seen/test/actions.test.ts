@@ -139,6 +139,8 @@ describe("wiring", () => {
     const y = genManifest();
     expect(y.match(/actionVerb: GET/gu)).toHaveLength(3);
     expect(y).toContain('key: "saa-mcp"');
+    expect(y).toContain('key: "payment-approval-checker"');
+    expect(y).toContain("You cannot approve");
     for (const f of ["saa-paid-validate", "resolver", "on-issue-updated", "on-attachment", "sweep"]) expect(y).toContain(`key: "${f}"`);
   });
 });

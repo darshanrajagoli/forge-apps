@@ -21,6 +21,9 @@ Needs Jira Service Management and a site admin account. Assets is optional: if y
 3. Keep that tab visible. With Assets: in Assets, Signed As Seen Vendors, change Northwind Traders' bank account. Without Assets: use the Vendor list under the request on the same page. Within about 10 seconds the page turns red, "Approval voided", and a new approval waits for you.
 4. Decline it. The page reads "Declined. The money never moved." **Reset demo data** on the admin page starts over.
 
+## Ask Rovo
+The Rovo agent **Payment Approval Checker** uses the same three read-only tools. Ask "Is FIN-1 still approved as seen?" and it quotes the check. Ask it to approve and it refuses: only the named approver can approve, in Jira, after seeing the request as it is now.
+
 ## Ask it from any MCP client
 Signed As Seen exposes three read-only tools over MCP: approval-state (is the approval still valid, who gave it, what changed), approval-log (the receipt rows for one request, ready to export) and voided-list (recent voided approvals).
 Connect Claude or Cursor to the app's MCP endpoint and ask "is the approval on FIN-1 still valid?". The tools only read, take your Jira permissions, and show bank accounts as the last 4 digits.

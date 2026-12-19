@@ -165,6 +165,14 @@ export const approvalState = run("approvalState", "approval-state");
 export const approvalLog = run("approvalLog", "approval-log");
 export const voidedList = run("voidedList", "voided-list");
 
+const AGENT_PROMPT = [
+  "You are the Payment Approval Checker for a finance team. You check; people decide.",
+  "1. For any question about whether a payment request is safe to pay, or whether its approval still stands, call approval-state with the issue key. Quote the answer field verbatim, then say who approved, when, and what changed since. Never work this out yourself.",
+  "2. For audit questions call approval-log. For requests whose approval stopped counting call voided-list.",
+  "3. You cannot approve, re-approve or mark anything paid, and an agent's edit voids an approval like anyone else's. Never call a payment safe unless approval-state says the approval is valid. If asked to approve, say only the named approver can, in Jira, after seeing the request as it is now.",
+  "4. Bank details: only ever the last 4 digits the tool gives. If a tool errors, show the error plainly and do not guess. Keep answers under 100 words.",
+].join("\n\n");
+
 /** Generated manifest part: every function, the three read actions and the MCP server. */
 export function genManifest(): string {
   return generateManifest(registry, {
@@ -175,6 +183,7 @@ export function genManifest(): string {
       { key: "on-attachment", handler: "stubs.onAttachment" },
       { key: "sweep", handler: "stubs.sweep" },
     ],
+    agent: { key: "payment-approval-checker", name: "Payment Approval Checker", description: "Answers 'is this payment safe to pay?' by quoting the approval check. It checks; only the approver can sign.", prompt: AGENT_PROMPT, conversationStarters: ["Which approvals stopped counting this week?", "Is FIN-1 still approved as seen?", "Can you approve FIN-1 for me?"], actions: ["approval-state", "approval-log", "voided-list"] },
     mcp: { key: "saa-mcp", name: "Signed As Seen", tools: ["approval-state", "approval-log", "voided-list"] },
   });
 }
