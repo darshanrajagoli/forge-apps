@@ -1,5 +1,6 @@
 import type { JiraClient } from "../core.js";
 import { adf } from "../jira/api.js";
+import { postedLetterHash } from "./letter.js";
 import { shipRecordLines } from "./record.js";
 import { epicsOfVersion, loadAssessment, PROJECT_KEY, releaseIssueOf, type Ctx } from "./service.js";
 
@@ -17,7 +18,9 @@ export async function recordText(ctx: Ctx, version: string): Promise<string> {
       if (a?.audit.some((l) => l.event === `Moved from ${version} to ${v.name}`) === true) movedOut.push({ key: e.key, to: v.name });
     }
   }
-  return `${HEADER(version)} Decision support; regulatory affairs decides.\n${shipRecordLines(version, epics, byKey, movedOut).join("\n")}`;
+  const letters = new Set<string>();
+  for (const [k, a] of byKey) if (a !== undefined && await postedLetterHash(ctx, k) === a.evidenceHash) letters.add(k);
+  return `${HEADER(version)} Decision support; regulatory affairs decides.\n${shipRecordLines(version, epics, byKey, movedOut, letters).join("\n")}`;
 }
 
 async function hasRecord(ctx: Ctx, key: string, version: string): Promise<boolean> {

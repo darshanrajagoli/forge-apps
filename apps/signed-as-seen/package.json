@@ -7,6 +7,8 @@
     "build": "pnpm --dir ../.. app signed-as-seen build"
   },
   "dependencies": {
+    "@forge-core/core-agent": "workspace:*",
+    "@forge-core/core-agentkit": "workspace:*",
     "@forge-core/core-common": "workspace:*",
     "@forge/api": "8.5.0",
     "@forge/bridge": "7.3.0",

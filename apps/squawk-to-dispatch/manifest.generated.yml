@@ -4,6 +4,8 @@ modules:
       handler: resolver.handler
     - key: "on-issue"
       handler: trigger.onIssue
+    - key: "close-gate"
+      handler: gate.handler
     - key: "plane-status-function"
       handler: actions.planeStatus
     - key: "fleet-status-function"
@@ -168,3 +170,13 @@ modules:
         - "mel-candidates"
         - "propose-match"
         - "draft-deferral"
+  rovo:mcp:
+    - key: "squawk-mcp"
+      name: "Squawk to Dispatch"
+      tools:
+        - "plane-status"
+        - "fleet-status"
+        - "can-dispatch"
+        - "expiries"
+        - "explain-defer"
+        - "mel-candidates"

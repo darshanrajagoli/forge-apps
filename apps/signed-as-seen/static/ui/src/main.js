@@ -182,12 +182,24 @@ async function runSeed() {
   const label = h("p", { class: "muted" }, "Starting...");
   mount(h("h1", {}, "Signed As Seen"), h("h2", {}, "Setting up the demo site"), h("div", { class: "bar", role: "progressbar" }, bar), label);
   const names = { preflight: "Checking your site", project: "Creating the project", fields: "Adding request fields", screens: "Placing the fields", workflow: "Wiring approvals", assets: "Adding vendors to Assets", config: "Saving settings", requests: "Creating the five requests" };
-  for (let i = 0; i < 12; i += 1) {
+  const order = ["preflight", "project", "fields", "screens", "workflow", "assets", "config", "requests", "gate"];
+  // A brand new site can be slow to apply project and workflow changes, so a step that stops for a
+  // technical reason is retried quietly a few times. Messages written for the person stop at once.
+  let retries = 0;
+  for (let i = 0; i < 24; i += 1) {
     let s;
-    try { s = await invoke("saa.seed.step"); } catch { mount(h("h1", {}, "Signed As Seen"), errorBox("Lost connection. Your progress is saved.", renderAdmin)); return; }
+    try { s = await invoke("saa.seed.step"); } catch {
+      if (retries < 4) { retries += 1; label.textContent = "Still working. New sites can take a little longer..."; await new Promise((r) => setTimeout(r, 3000)); continue; }
+      mount(h("h1", {}, "Signed As Seen"), errorBox("Lost connection. Your progress is saved.", renderAdmin)); return;
+    }
     bar.style.width = `${Math.max(4, Math.round((s.done / s.total) * 100))}%`;
-    label.textContent = names[s.step] ? `${names[s.step]}...` : "Working...";
-    if (s.state === "done" || s.state === "failed") break;
+    if (s.state === "done") break;
+    if (s.state === "failed") {
+      if (retries < 4 && /^Setup stopped/u.test(s.error || "")) { retries += 1; label.textContent = "Still working. New sites can take a little longer..."; await new Promise((r) => setTimeout(r, 3000)); continue; }
+      break;
+    }
+    const next = order[s.done];
+    label.textContent = names[next] ? `${names[next]}...` : "Finishing...";
   }
   await renderAdmin();
 }

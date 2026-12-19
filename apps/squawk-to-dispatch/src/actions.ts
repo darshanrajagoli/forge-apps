@@ -176,8 +176,9 @@ export const AGENT_PROMPT = [
 /** Generated manifest part: functions, actions and the Rovo agent. */
 export function genManifest(): string {
   return AGENT_DESC(generateManifest(registry, {
-    functions: [{ key: "resolver", handler: "resolver.handler" }, { key: "on-issue", handler: "trigger.onIssue" }],
+    functions: [{ key: "resolver", handler: "resolver.handler" }, { key: "on-issue", handler: "trigger.onIssue" }, { key: "close-gate", handler: "gate.handler" }],
     agent: { key: "maintenance-controller", name: "Maintenance Controller", prompt: AGENT_PROMPT, conversationStarters: ["Can N208QX fly the 6 a.m. run?", "Which deferrals expire in the next 24 hours?", "Explain the N214QX strobe deferral."], actions: registry.actions.map((a) => a.key) },
+    mcp: { key: "squawk-mcp", name: "Squawk to Dispatch", tools: ["plane-status", "fleet-status", "can-dispatch", "expiries", "explain-defer", "mel-candidates"] },
   }));
 }
 

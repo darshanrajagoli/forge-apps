@@ -3,6 +3,7 @@ import { CoreError, forgeJira, forgeKv, systemClock, type JiraClient } from "../
 import { acceptAll, acceptNode, assessEpic, attestSV, epicsOfVersion, loadAssessment, overrideNode, PROJECT_KEY, recomputeGate, recordAcceptance, refreshEpic, type Ctx } from "../assess/service.js";
 import { cardOf, detailOf } from "../assess/view.js";
 import { mapLimit } from "../jira/api.js";
+import { postLetter } from "../assess/letter.js";
 import { shipRelease } from "../assess/ship.js";
 import { resetLoop } from "../seed/reset.js";
 import { LEDGER_KEY, runSeed, stepNames, type Ledger } from "../seed/seeder.js";
@@ -74,7 +75,9 @@ const handlers: Record<string, Handler> = {
   "epic.acceptAll": approverOnly(async (p, ctx, who) => ({ ok: true, count: await acceptAll(ctx, str(p.key), who.name) })),
   "epic.override": approverOnly(async (p, ctx, who) => { await overrideNode(ctx, str(p.key), str(p.node), str(p.value) as "YES" | "NO", str(p.reason), who.name); return { ok: true }; }),
   "epic.attest": approverOnly(async (p, ctx, who) => { await attestSV(ctx, str(p.key), { ticked: Array.isArray(p.ticked) ? p.ticked.map(String) : [], ...(typeof p.cannot === "string" && p.cannot !== "" ? { cannot: p.cannot } : {}) }, who.name); return { ok: true }; }),
-  "epic.record": approverOnly(async (p, ctx, who) => { await recordAcceptance(ctx, str(p.key), who.name, str(p.clearanceRef)); await afterChange(ctx, str(p.key)); return { ok: true }; }),
+  "epic.record": approverOnly(async (p, ctx, who) => { const done = await recordAcceptance(ctx, str(p.key), who.name, str(p.clearanceRef));
+    try { const sum = (await ctx.jira.get<{ fields: { summary: string } }>(`/rest/api/3/issue/${str(p.key)}`, { query: { fields: "summary" } })).fields.summary; await postLetter(ctx, done, sum); } catch { /* the decision stands; Ship retries nothing, the lead can press Record again */ }
+    await afterChange(ctx, str(p.key)); return { ok: true }; }),
   "epic.move": approverOnly(async (p, ctx, who) => {
     const key = str(p.key); const to = str(p.version);
     const a = await loadAssessment(ctx, key); const from = a?.version;

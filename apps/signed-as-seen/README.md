@@ -10,12 +10,17 @@ Doesn't Jira already lock approved requests? It does, but only after you approve
 
 ![The approval packet for request FIN-1 refuses the approval: a red "Changed while you were reading" panel shows the amount went from $4,800 to $48,000 and says nothing was recorded.](docs/img/hero.png)
 
-## Try it (about 1 minute)
+## Try it
 Needs Jira Service Management and a site admin account. Assets is optional: if your site allows the Assets API the vendors live in Assets. If not (for example on a Free plan) the demo keeps them in a Vendor list on the same page.
 1. Jira settings > Apps > Signed As Seen > **Set up demo site**. When it finishes, click **Open request #1**. It opens a full page with request #1 laid out for approval.
 2. In a second tab edit **SAA Amount (USD)** to 48000. In the first tab type a reason and click Approve. The click is refused and the page shows "Amount (USD): $4,800 → $48,000". Set the amount back to 4800, click **Re-read the request**, and approve. The page reads "Approved. Ready to pay."
 3. Keep that tab visible. With Assets: in Assets, Signed As Seen Vendors, change Northwind Traders' bank account. Without Assets: use the Vendor list under the request on the same page. Within about 10 seconds the page turns red, "Approval voided", and a new approval waits for you.
 4. Decline it. The page reads "Declined. The money never moved." **Reset demo data** on the admin page starts over.
+
+## Ask it from any MCP client
+Signed As Seen exposes three read-only tools over MCP: approval-state (is the approval still valid, who gave it, what changed), approval-log (the receipt rows for one request, ready to export) and voided-list (recent voided approvals).
+Connect Claude or Cursor to the app's MCP endpoint and ask "is the approval on FIN-1 still valid?". The tools only read, take your Jira permissions, and show bank accounts as the last 4 digits.
+To check an exported receipt file offline, run `node scripts/verify-receipt.mjs receipts.json`.
 
 ## Technical implementation
 - The approver sees a sealed copy of the request and the vendor's record. The click is checked against the live request, then Jira's own approval is made as the signed-in user. The app cannot approve for anyone.
@@ -24,4 +29,4 @@ Needs Jira Service Management and a site admin account. Assets is optional: if y
 - Data is in Forge storage. No external services, no AI.
 - Measured on six ways a request can change after you looked: Jira's lock stops three of them. Signed As Seen catches two of those three in the browser and the third provisionally. See docs/LOCK_MATRIX.md and docs/CLAIMS.md.
 - "Mark paid" is refused if the approval no longer matches what the approver saw (a workflow validator the demo setup attaches itself). After a change, the person who made it cannot give the new approval, and after a bank account change the approver ticks that they phoned the vendor on a number we already had.
-- Not built yet: MCP tools, attachments, receipt export. Today it watches the demo project it sets up.
+- Not built yet: attachments. Today it watches the demo project it sets up.

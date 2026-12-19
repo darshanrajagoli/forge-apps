@@ -2,11 +2,16 @@
 
 Source code for three Atlassian Forge apps, published so anyone can read the code and run the tests behind the numbers we quote.
 
-| App | Who it is for | What it does |
-|---|---|---|
-| [Squawk to Dispatch](apps/squawk-to-dispatch/README.md) | Maintenance controllers at small airlines | Turns a pilot's defect note into a dispatch answer: can this plane fly the next run, until when, and which plane can take it if not |
-| [Signed As Seen](apps/signed-as-seen/README.md) | Managers who approve payments in Jira Service Management | Voids an approval when the amount or the vendor's bank account changes after the approver saw it, and blocks "Mark paid" until they approve again |
-| [Letter to File](apps/letter-to-file/README.md) | Regulatory leads at medical software companies | Answers FDA's software change questions for each change in a Jira release, quoting the team's own words, so the lead can decide what needs a new FDA review |
+### [Squawk to Dispatch](apps/squawk-to-dispatch/README.md)
+For maintenance controllers at small airlines. Turns a pilot's defect note into a dispatch answer: can this plane fly the next run, until when, and which plane can take it if not.
+
+### [Signed As Seen](apps/signed-as-seen/README.md)
+For managers who approve payments in Jira Service Management. Voids an approval when the amount or the vendor's bank account changes after the approver saw it, and blocks "Mark paid" until they approve again.
+
+### [Letter to File](apps/letter-to-file/README.md)
+For regulatory leads at medical software companies. Answers FDA's software change questions for each change in a Jira release, quoting the team's own words, so the lead can decide what needs a new FDA review.
+
+Each app README starts with how to try it in a few minutes.
 
 ## Check our numbers
 

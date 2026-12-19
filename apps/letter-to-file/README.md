@@ -12,7 +12,7 @@ An insulin-dosing app is shipping an update. One of its six changes retrains the
 ## Two fair questions
 **Is AI deciding what goes to FDA?** No. Each answer comes with the sentence it was read from, and nothing counts until the regulatory lead has accepted or overridden it.
 
-**How good is the automatic reading?** Not very. On FDA's own 19 worked examples our plain text reading matched FDA 11 times, the same as always answering "note in the file" (see docs/EVAL.md). Given FDA's own answers, our copy of FDA's flowchart reaches FDA's conclusion on all 19.
+**How good is the automatic reading?** On FDA's own 19 worked examples our first reading agreed with FDA on 11 of 19. So it fails safe: on the rerun it let 0 of 8 real 510(k) changes through, and asks a person instead (see docs/EVAL.md). Given FDA's own answers, our copy of FDA's flowchart reaches FDA's conclusion on all 19.
 
 ## The loop
 1. Release 4.2 of GlucoGuide (a fictional insulin-dosing app) shows six changes, each with a decision badge.
@@ -23,7 +23,11 @@ An insulin-dosing app is shipping an update. One of its six changes retrains the
 
 510(k): a new FDA submission and review. Letter to file: a memo in the company's records saying no new submission is needed.
 
-## Try it (judge steps)
+When the lead records a decision, the app posts a Letter to File record as a comment on that change. It has the change, the decision and who made it, each FDA question with its answer and source sentence, linked risks, linked test stories (or "None linked in Jira") and the lead's signature. The ship record on the release issue points to it.
+
+## Try it
+Needs a site with Jira (the Free plan works). A site with only Jira Service Management is not enough; the app says so and creates nothing.
+
 1. Install the app on a Jira Cloud site, open **Apps > Regulatory release view** in any project (or Jira settings > Apps > Letter to File), press **Seed demo**, then **Open release 4.2**.
 2. Open a change: read FDA's questions, the answers and the checked quotes.
 3. Set the Summary of the change "Quarterly retraining of the dosing model" to `Quarterly retraining of the dosing model, now adding data from 3 new hospitals.` Reload the release view: it shows "Changed since checked" and the release is blocked. Press Re-assess: "Needs 510(k) review · outside the agreed plan".

@@ -1,4 +1,8 @@
 app:
+  rovo:
+    tag: signed
+    description: Checks if the approval on a payment request still matches what the approver saw
+    keywords: [approvals, payments, vendor, audit, jsm]
   package:
     bundler: manual@2026
     path: build
@@ -55,17 +59,6 @@ modules:
       name: Signed As Seen paid gate
       description: Refuses Mark paid when the approval no longer matches what the approver saw.
       function: saa-paid-validate
-  function:
-    - key: saa-paid-validate
-      handler: paid-gate.handler
-    - key: resolver
-      handler: resolver.handler
-    - key: on-issue-updated
-      handler: stubs.onIssueUpdated
-    - key: on-attachment
-      handler: stubs.onAttachment
-    - key: sweep
-      handler: stubs.sweep
 
 resources:
   - key: ui

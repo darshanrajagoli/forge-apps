@@ -4,3 +4,4 @@ Demo-setup only (run from the admin page after a site-admin check; no trigger or
 No scope is declared without a use (the four unused scopes were removed 2026-12-09).
 No scope was added for the Mark paid gate or the changelog read (they use read:jira-work and the existing Assets read scopes). The gate is a jira:workflowValidator module, saa-paid-gate.
 No remotes, no external fetch, no LLM, no containers.
+MCP read tools (rovo:mcp saa-mcp: approval-state, approval-log, voided-list): no scope change. They only read with the existing read:jira-work, read:jira-user and storage:app scopes.

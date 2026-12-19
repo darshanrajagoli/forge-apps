@@ -232,6 +232,12 @@ importers:
 
   apps/signed-as-seen:
     dependencies:
+      '@forge-core/core-agent':
+        specifier: workspace:*
+        version: link:../../packages/core-agent
+      '@forge-core/core-agentkit':
+        specifier: workspace:*
+        version: link:../../packages/core-agentkit
       '@forge-core/core-common':
         specifier: workspace:*
         version: link:../../packages/core-common

@@ -3,6 +3,7 @@
     { "entry": "src/resolver.ts", "out": "build/resolver.js" },
     { "entry": "src/trigger.ts", "out": "build/trigger.js" },
     { "entry": "src/actions.ts", "out": "build/actions.js" },
+    { "entry": "src/gate.ts", "out": "build/gate.js" },
     { "entry": "src/smoke-hook.ts", "out": "build/smoke-hook.js" }
   ],
   "ui": "static/ui",

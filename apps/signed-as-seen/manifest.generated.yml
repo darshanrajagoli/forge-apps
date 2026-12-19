@@ -1,0 +1,58 @@
+modules:
+  function:
+    - key: "saa-paid-validate"
+      handler: paid-gate.handler
+    - key: "resolver"
+      handler: resolver.handler
+    - key: "on-issue-updated"
+      handler: stubs.onIssueUpdated
+    - key: "on-attachment"
+      handler: stubs.onAttachment
+    - key: "sweep"
+      handler: stubs.sweep
+    - key: "approval-state-function"
+      handler: actions.approvalState
+    - key: "approval-log-function"
+      handler: actions.approvalLog
+    - key: "voided-list-function"
+      handler: actions.voidedList
+  action:
+    - key: "approval-state"
+      name: "Approval status"
+      description: "Is the approval on a payment request still valid, who gave it and when, and if it was voided, exactly what changed since the approver looked. Read only. Quote the answer field."
+      function: "approval-state-function"
+      actionVerb: GET
+      inputs:
+        "issueKey":
+          title: "Issue key"
+          description: "Jira issue key of the payment request, such as FIN-1."
+          type: string
+          required: true
+    - key: "approval-log"
+      name: "Approval receipts"
+      description: "The tamper-evident receipt rows for one payment request in order, with hashes, for an auditor to export and verify. Read only."
+      function: "approval-log-function"
+      actionVerb: GET
+      inputs:
+        "issueKey":
+          title: "Issue key"
+          description: "Jira issue key of the payment request, such as FIN-1."
+          type: string
+          required: true
+    - key: "voided-list"
+      name: "Voided approvals"
+      description: "Recent payment requests whose approval was voided because the request changed, newest first, at most 20. Read only."
+      function: "voided-list-function"
+      actionVerb: GET
+      inputs:
+        "limit":
+          title: "Limit"
+          description: "How many to list, 1 to 20 (default 20)."
+          type: integer
+  rovo:mcp:
+    - key: "saa-mcp"
+      name: "Signed As Seen"
+      tools:
+        - "approval-state"
+        - "approval-log"
+        - "voided-list"

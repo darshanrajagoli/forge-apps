@@ -10,8 +10,8 @@ import type { LiveRead, SaaConfig } from "./live.js";
 import { installKey } from "./platform.js";
 import type { Deps } from "./platform.js";
 
-interface Stored { hash: string; snapshot: CanonicalSnapshot; at: string; pid: string; via?: string; phoneChecked?: boolean }
-interface VoidRecord { at: string; changes: ShownChange[]; fromHash: string; bankChanged?: boolean; approvedAt?: string }
+export interface Stored { hash: string; snapshot: CanonicalSnapshot; at: string; pid: string; via?: string; phoneChecked?: boolean }
+export interface VoidRecord { at: string; changes: ShownChange[]; fromHash: string; bankChanged?: boolean; approvedAt?: string }
 
 /** Who changed what since the last approval, as far as the approver is concerned. */
 interface Reapproval { bankChanged: boolean; youChanged: { amount: boolean; vendor: boolean; bank: boolean }; unreadable: boolean }
@@ -48,7 +48,7 @@ async function bankChangedBy(deps: Deps, cfg: SaaConfig, live: LiveRead, account
   });
 }
 
-const k = {
+export const k = {
   entry: (key: string) => `saa:entry:${key}`,
   served: (key: string, p: string) => `saa:served:${key}:${p}`,
   seen: (key: string, hash: string) => `saa:seen:${key}:${hash}`,

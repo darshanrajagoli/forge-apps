@@ -1,3 +1,4 @@
+import { buildLetter } from "../assess/letter.js";
 import { CoreError, createQuota, type Clock, type KvStore } from "../core.js";
 import { screenPack, outcomeOf, type AnswerState } from "../assess/compose.js";
 import { assessEpic, chipFor, isStale, loadAssessment, outcomeFor, saveAssessment, type Ctx, type Live } from "../assess/service.js";
@@ -75,7 +76,9 @@ export async function explainDecision(d: Deps, input: { epicKey: string }): Prom
   const a = epicKey === undefined ? undefined : await loadAssessment(d.ctx, epicKey);
   if (a === undefined) throw denied();
   const o = outcomeFor(a);
+  const summary = a.items.find((i) => i.key === `${a.epicKey}#summary`)?.text ?? a.epicKey;
   return {
+    ...(a.status === "approved" && !isStale(a) ? { letterToFile: buildLetter(a, summary).markdown } : {}),
     disclaimer: DISCLAIMER, epicKey: a.epicKey, outcome: o.label, status: a.status, stale: isStale(a), approvedBy: a.approvedBy, graphVersion: decisionGraph.graphVersion, signoff: decisionGraph.signoff.status,
     path: o.path.map((p) => ({ nodeId: p.node, answer: p.answer, ...(p.node === "SV" ? { meaning: p.answer === "YES" ? "attested: no extra factor applies" : p.answer === "NO" ? "not attested: likely needs 510(k)" : "not yet attested by the regulatory lead" } : {}), source: a.answers[p.node]?.finalSource ?? a.answers[p.node]?.proposedSource, rationale: a.answers[p.node]?.rationale, citations: a.answers[p.node]?.citations ?? [] })),
   };

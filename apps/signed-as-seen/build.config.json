@@ -13,10 +13,15 @@
       "out": "build/paid-gate.js"
     },
     {
+      "entry": "src/actions.ts",
+      "out": "build/actions.js"
+    },
+    {
       "entry": "src/smoke-hook.ts",
       "out": "build/smoke-hook.js",
       "devOnly": true
     }
   ],
-  "ui": "static/ui"
+  "ui": "static/ui",
+  "genManifest": "src/actions.ts"
 }

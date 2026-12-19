@@ -17,7 +17,7 @@ function plainRef(ref: string | undefined): string | undefined {
 }
 
 /** Plain-words display text for people. FDA's exact wording stays in the JSON and the tool output. */
-function questionText(node: string): { text: string; ref?: string } {
+export function questionText(node: string): { text: string; ref?: string } {
   const p2 = /^P2\.(M\d)\.(B\d)$/.exec(node);
   if (p2 !== null) {
     const bound = glucoguide.modifications.find((m) => m.id === p2[1])?.bounds.find((b) => b.id === p2[2]);

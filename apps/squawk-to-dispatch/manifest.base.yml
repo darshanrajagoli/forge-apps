@@ -6,6 +6,15 @@ app:
     name: nodejs24.x
     memoryMB: 256
     architecture: arm64
+  rovo:
+    tag: squawk
+    description: Which aircraft can dispatch on deferred defects, and which deadlines come first
+    keywords:
+      - aviation
+      - maintenance
+      - mel
+      - dispatch
+      - deferral
 
 modules:
   jira:globalPage:
@@ -27,6 +36,11 @@ modules:
       resource: ui
       resolver:
         function: resolver
+  jira:workflowValidator:
+    - key: squawk-close-gate
+      name: Squawk to Dispatch close gate
+      description: Refuses closing a squawk while it still carries an open deferral or a grounding.
+      function: close-gate
   trigger:
     - key: issue-trigger
       function: on-issue
