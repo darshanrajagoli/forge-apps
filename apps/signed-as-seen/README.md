@@ -2,7 +2,7 @@
 
 Your approval only counts for what you saw. If the amount or the vendor's bank account changes, the approval is voided and comes back to you, and "Mark paid" is refused until it does.
 
-**Demo video (2:23):** https://youtu.be/1Xk9E_RcfAk
+**Demo video (2:34):** https://youtu.be/SSnzXE9eYBU
 
 You approve a $4,800 laptop order from a vendor you have used for years. Before it is paid, someone changes the amount to $48,000, or changes the vendor's bank account to a stranger's. Jira still shows your name next to "Approved".
 
