@@ -13,10 +13,10 @@ Measured through REST as the app identity (the app has Administer Jira) on a rea
 | 6 | App's own void transition from a locked status | n/a | n/a | Works: 204, Jira created a NEW pending approval | Live |
 | 7 | Add an attachment after approval | STOPPED: REST 403 "You do not have permission to create attachments for this issue" (browser run; paperclip UI not tried) | not measured | Not needed; not claimed | Browser run, FIN-2 |
 | 8 | Edit in the Jira UI after approval (inline) | STOPPED: red toast "Field 'customfield_10843' cannot be set. It is not on the appropriate screen, or unknown"; value unchanged (edit dialog not separately tried) | not measured | Not needed; not claimed | Browser run |
-| 9 | Automation rule after approval | not measured | not measured | not measured | UI-CHECK 4 (kept out of every claim) |
+| 9 | Automation rule after approval | STOPPED for request fields: a rule editing the amount in Ready to pay failed (field not editable) | Measured 2026-12-20 | Caught: a manual rule on the vendor's Assets object changed the bank account; the approval on FIN2-4 was voided with Vendor bank account ••9054 -> ••9099, history shows the change by Automation for Jira | Live browser run on site A, 2026-12-20; recorded in the demo video. The void check reads values, not who made the change (src/app/guard.ts verify()) |
 
 ## Score (measured rows only)
-Measured on 6 ways a request can change after you looked (rows 1 to 4, 7, 8). Jira's lock stops 3 (rows 3, 7, 8) and does not stop 3 (rows 1, 2, 4). Signed As Seen catches rows 1 and 2 (measured in the browser with a real approval) and row 4 (provisional: reached through a dev-only transition). No Automation-rule score is claimed anywhere.
+Measured on 6 ways a request can change after you looked (rows 1 to 4, 7, 8). Jira's lock stops 3 (rows 3, 7, 8) and does not stop 3 (rows 1, 2, 4). Signed As Seen catches rows 1 and 2 (measured in the browser with a real approval) and row 4 (provisional: reached through a dev-only transition). Row 9 (automation rules) was measured once in the browser on 2026-12-20: Jira's lock stops a rule editing a request field, and a rule changing the vendor's bank account in Assets is voided by Signed As Seen.
 
 ## UI-CHECK steps
 1. (row 1) Open FIN-1 as the approver in tabs A and B. B: edit "SAA Amount (USD)" to 48000, save. A: type a 10+ character reason, click Approve. Expect the red "Changed while you were reading" banner with Amount (USD) $4,800 -> $48,000; the request stays Waiting for approval.
