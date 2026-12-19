@@ -10,7 +10,7 @@ Demo video (1:47): https://youtu.be/V0nxDFGlytk
 ### [Signed As Seen](apps/signed-as-seen/README.md)
 For managers who approve payments in Jira Service Management. Voids an approval when the amount or the vendor's bank account changes after the approver saw it, and blocks "Mark paid" until they approve again.
 
-Demo video (1:30): https://youtu.be/ld_heng8gA4
+Demo video (1:54): https://youtu.be/5qmusnWSuFc
 
 ### [Letter to File](apps/letter-to-file/README.md)
 For regulatory leads at medical software companies. Answers FDA's software change questions for each change in a Jira release, quoting the team's own words, so the lead can decide what needs a new FDA review.
