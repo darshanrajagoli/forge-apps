@@ -8,9 +8,9 @@ For maintenance controllers at small airlines. Turns a pilot's defect note into 
 Demo video (1:47): https://youtu.be/V0nxDFGlytk
 
 ### [Signed As Seen](apps/signed-as-seen/README.md)
-For managers who approve payments in Jira Service Management. Voids an approval when the amount or the vendor's bank account changes after the approver saw it, and blocks "Mark paid" until they approve again.
+For managers who approve payments in Jira Service Management. Voids an approval when the amount or the vendor's bank account changes after the approver saw it, and blocks "Mark paid" until they approve again. A changed bank account is held until a colleague calls the vendor back, and a Rovo agent, Payment Approval Checker, answers whether a request is safe to pay.
 
-Demo video (2:23): https://youtu.be/1Xk9E_RcfAk
+Demo video (2:34): https://youtu.be/SSnzXE9eYBU
 
 ### [Letter to File](apps/letter-to-file/README.md)
 For regulatory leads at medical software companies. Answers FDA's software change questions for each change in a Jira release, quoting the team's own words, so the lead can decide what needs a new FDA review.
