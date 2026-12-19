@@ -10,7 +10,9 @@ import type { LiveRead, SaaConfig } from "./live.js";
 import { installKey } from "./platform.js";
 import type { Deps } from "./platform.js";
 
-export interface Stored { hash: string; snapshot: CanonicalSnapshot; at: string; pid: string; via?: string; phoneChecked?: boolean }
+export interface Stored { hash: string; snapshot: CanonicalSnapshot; at: string; pid: string; via?: string; phoneChecked?: boolean; callbackBy?: string }
+/** A callback to the vendor after a bank change, recorded by someone who is neither the person who changed the bank account nor the approver. Bound to the exact request and void it answers. */
+export interface Callback { pid: string; at: string; hash: string; voidAt: string; contact: string }
 export interface VoidRecord { at: string; changes: ShownChange[]; fromHash: string; bankChanged?: boolean; approvedAt?: string }
 
 /** Who changed what since the last approval, as far as the approver is concerned. */
@@ -48,6 +50,9 @@ async function bankChangedBy(deps: Deps, cfg: SaaConfig, live: LiveRead, account
   });
 }
 
+const CALLBACK_SELF = "You recorded the callback to the vendor, so someone else has to approve.";
+const CALLBACK_NEEDED = "The vendor's bank account changed. Before anyone can approve, a colleague who did not change it phones the vendor on a number already on file and records it in this packet.";
+
 export const k = {
   entry: (key: string) => `saa:entry:${key}`,
   served: (key: string, p: string) => `saa:served:${key}:${p}`,
@@ -56,7 +61,37 @@ export const k = {
   void: (key: string) => `saa:void:${key}`,
   rcpt: (key: string) => `saa:rcpt:${key}`,
   lock: (key: string) => `saa:lock:${key}`,
+  callback: (key: string) => `saa:callback:${key}`,
 };
+
+/** The callback that answers this void and this exact request, if there is one. Anything changed after it was recorded makes it stale. */
+async function currentCallback(deps: Deps, key: string, voided: VoidRecord, hash: string): Promise<Callback | undefined> {
+  const cb = await deps.kv.get<Callback>(k.callback(key));
+  return cb !== undefined && cb.voidAt === voided.at && cb.hash === hash ? cb : undefined;
+}
+
+export type CallbackResult = { ok: true } | Failure;
+
+/** Someone other than the approver and the person who changed the bank account phones the vendor on a number already on file, and records it here. */
+export async function recordCallback(deps: Deps, cfg: SaaConfig, key: string, input: { hash: string; contact: string; onFile: boolean }, accountId: string): Promise<CallbackResult> {
+  if (accountId === "") return { ok: false, code: "FORBIDDEN", message: "Sign in to record a callback." };
+  const contact = input.contact.trim();
+  if (!input.onFile) return { ok: false, code: "ON_FILE", message: "Only a number you already had on file counts. Tick the box to confirm." };
+  if (contact.length < 3) return { ok: false, code: "CONTACT", message: "Write who at the vendor confirmed the new account." };
+  const live = await readLive(deps, cfg, key);
+  if ("error" in live) return { ok: false, code: live.error, message: "Could not read this request." };
+  if (live.status !== WAITING) return { ok: false, code: "NOT_WAITING", message: "This request is not waiting for approval." };
+  if (live.hashed.hash !== input.hash) return { ok: false, code: "STALE", message: "The request changed while you were reading. Reload and check the new details." };
+  const voided = await deps.kv.get<VoidRecord>(k.void(key));
+  if (voided === undefined || !(voided.bankChanged ?? bankAccountChanged(voided.changes))) return { ok: false, code: "NOT_NEEDED", message: "No bank account change is waiting for a callback." };
+  const since = voided.approvedAt === undefined ? Number.NaN : jiraTimeMs(voided.approvedAt);
+  if (await bankChangedBy(deps, cfg, live, accountId, since)) return { ok: false, code: "SAME_PERSON", message: "You changed the vendor's bank account, so someone else has to make the callback." };
+  const me = pid(await installKey(deps), accountId);
+  const at = deps.clock.now().toISOString();
+  await deps.kv.set(k.callback(key), { pid: me, at, hash: live.hashed.hash, voidAt: voided.at, contact: contact.slice(0, 120) } satisfies Callback);
+  await addReceipt(deps, key, "CALLBACK_VERIFIED", live.hashed.hash, me, { contact: contact.slice(0, 120) });
+  return { ok: true };
+}
 
 export async function addReceipt(deps: Deps, key: string, event: string, hash: string, actor: string, detail: unknown): Promise<void> {
   const rows = await deps.kv.get<ReceiptRow[]>(k.rcpt(key)) ?? [];
@@ -96,9 +131,9 @@ export interface Packet {
   voided?: VoidRecord;
   changedSinceLastView?: ShownChange[];
   declined?: boolean;
-  receipts: { event: string; at: string; note?: string; phoneChecked?: boolean }[];
-  /** Set on a re-approval after a change: whether the phone check applies, and whether you are barred from approving. */
-  reapproval?: { bankChanged: boolean; blockedReason?: string };
+  receipts: { event: string; at: string; note?: string; phoneChecked?: boolean; callbackChecked?: boolean }[];
+  /** Set on a re-approval after a change: whether a callback is needed, whether it was recorded (and by you), and whether you are barred from approving. */
+  reapproval?: { bankChanged: boolean; blockedReason?: string; callback?: { at: string; contact: string; byYou: boolean }; youChangedBank?: boolean };
 }
 export type Failure = { ok: false; code: string; message: string; changes?: ShownChange[] };
 
@@ -133,7 +168,10 @@ export async function getPacket(deps: Deps, cfg: SaaConfig, key: string, account
   if (voided !== undefined) {
     const re = await reapproval(deps, cfg, key, live, accountId, voided);
     const any = re.youChanged.amount || re.youChanged.vendor || re.youChanged.bank;
-    again = { bankChanged: re.bankChanged, ...(any ? { blockedReason: sameHandMessage(re.youChanged) } : {}) };
+    const cb = re.bankChanged ? await currentCallback(deps, key, voided, live.hashed.hash) : undefined;
+    const byYou = cb !== undefined && cb.pid === me;
+    const blockedReason = any ? sameHandMessage(re.youChanged) : byYou ? CALLBACK_SELF : undefined;
+    again = { bankChanged: re.bankChanged, ...(blockedReason === undefined ? {} : { blockedReason }), ...(cb === undefined ? {} : { callback: { at: cb.at, contact: cb.contact, byYou } }), ...(re.youChanged.bank ? { youChangedBank: true } : {}) };
   }
   return {
     ok: true, issueKey: key, status: live.status, hash: live.hashed.hash, hash12: live.hashed.hash.slice(0, 12),
@@ -144,7 +182,7 @@ export async function getPacket(deps: Deps, cfg: SaaConfig, key: string, account
     ...(again === undefined ? {} : { reapproval: again }),
     ...(changedSinceLastView === undefined ? {} : { changedSinceLastView }),
     ...(rows.some((r) => r.event === "DECLINED") && live.status !== WAITING && live.status !== READY ? { declined: true } : {}),
-    receipts: rows.filter((r) => r.event !== "ENTRY" && r.event !== "SERVED").slice(-6).map((r) => { const detail = r.detail as { reason?: string; phoneChecked?: boolean } | null; const note = detail?.reason; return { event: r.event, at: r.created_at, ...(note === undefined ? {} : { note }), ...(detail?.phoneChecked === true ? { phoneChecked: true } : {}) }; }),
+    receipts: rows.filter((r) => r.event !== "ENTRY" && r.event !== "SERVED").slice(-6).map((r) => { const detail = r.detail as { reason?: string; contact?: string; phoneChecked?: boolean; callbackBy?: string } | null; const note = detail?.reason ?? detail?.contact; return { event: r.event, at: r.created_at, ...(note === undefined ? {} : { note }), ...(detail?.phoneChecked === true ? { phoneChecked: true } : {}), ...(detail?.callbackBy === undefined ? {} : { callbackChecked: true }) }; }),
   };
 }
 
@@ -153,7 +191,7 @@ export type DecideResult =
   | Failure;
 
 /** Approve or decline what the person saw. Refused if the request changed since they opened it. */
-export async function decide(deps: Deps, cfg: SaaConfig, key: string, input: { decision: "approve" | "decline"; hash: string; justification: string; phoneCheck?: boolean }, accountId: string): Promise<DecideResult> {
+export async function decide(deps: Deps, cfg: SaaConfig, key: string, input: { decision: "approve" | "decline"; hash: string; justification: string }, accountId: string): Promise<DecideResult> {
   const me = pid(await installKey(deps), accountId);
   const list = await approvals(deps, key, "user");
   const pending = list?.find((a) => a.finalDecision === "pending");
@@ -169,7 +207,7 @@ export async function decide(deps: Deps, cfg: SaaConfig, key: string, input: { d
     await addReceipt(deps, key, "STALE_REJECTED", live.hashed.hash, me, { changes: changes.map((c) => c.label) });
     return { ok: false, code: "STALE", message: "The request changed while you were reading. Nothing was recorded.", changes };
   }
-  let phoneChecked = false;
+  let callbackBy: string | undefined;
   const voided = input.decision === "approve" ? await deps.kv.get<VoidRecord>(k.void(key)) : undefined;
   if (voided !== undefined) {
     const re = await reapproval(deps, cfg, key, live, accountId, voided);
@@ -179,8 +217,10 @@ export async function decide(deps: Deps, cfg: SaaConfig, key: string, input: { d
       return { ok: false, code: "SAME_PERSON", message: sameHandMessage(re.youChanged) };
     }
     if (re.bankChanged) {
-      if (input.phoneCheck !== true) return { ok: false, code: "PHONE_CHECK", message: "Tick the box to confirm you phoned the vendor on a number we already had." };
-      phoneChecked = true;
+      const cb = await currentCallback(deps, key, voided, live.hashed.hash);
+      if (cb === undefined) return { ok: false, code: "CALLBACK_NEEDED", message: CALLBACK_NEEDED };
+      if (cb.pid === me) return { ok: false, code: "CALLBACK_SELF", message: CALLBACK_SELF };
+      callbackBy = cb.pid;
     }
   }
   if (input.decision === "approve" && live.amount > cfg.authority) return { ok: false, code: "OVER_AUTHORITY", message: `Exceeds your limit ($${cfg.authority.toLocaleString("en-US")}).` };
@@ -194,9 +234,10 @@ export async function decide(deps: Deps, cfg: SaaConfig, key: string, input: { d
     await addReceipt(deps, key, "DECLINED", live.hashed.hash, me, { reason: input.justification.trim().slice(0, 500) });
     return { ok: true, state: "DECLINED" };
   }
-  await deps.kv.set(k.dec(key), { hash: live.hashed.hash, snapshot: live.hashed.snapshot, at: deps.clock.now().toISOString(), pid: me, via: "packet", ...(phoneChecked ? { phoneChecked } : {}) } satisfies Stored);
+  await deps.kv.set(k.dec(key), { hash: live.hashed.hash, snapshot: live.hashed.snapshot, at: deps.clock.now().toISOString(), pid: me, via: "packet", ...(callbackBy === undefined ? {} : { callbackBy }) } satisfies Stored);
   await deps.kv.delete(k.void(key));
-  await addReceipt(deps, key, "APPROVED", live.hashed.hash, me, { amount: live.amount, reason: input.justification.trim().slice(0, 500), ...(phoneChecked ? { phoneChecked } : {}) });
+  await deps.kv.delete(k.callback(key));
+  await addReceipt(deps, key, "APPROVED", live.hashed.hash, me, { amount: live.amount, reason: input.justification.trim().slice(0, 500), ...(callbackBy === undefined ? {} : { callbackBy }) });
   const after = await verify(deps, cfg, key);
   if (after.state === "VOIDED") return { ok: true, state: "VOIDED", changes: after.changes ?? [] };
   return { ok: true, state: "VERIFIED" };
@@ -234,7 +275,7 @@ export async function verify(deps: Deps, cfg: SaaConfig, key: string): Promise<V
   const needsPhone = earlier !== undefined && (earlier.bankChanged ?? bankAccountChanged(earlier.changes));
   if (firstSight && ref.via !== "packet" && (live.amount > cfg.authority || needsPhone)) {
     // Jira's own Approve button was used where the packet's rules apply (over the limit, or a re-approval after a bank change): they cannot be bypassed.
-    const why = live.amount > cfg.authority ? "Over your limit ($" + cfg.authority.toLocaleString("en-US") + ")" : "Bank account changed: the phone check is needed";
+    const why = live.amount > cfg.authority ? "Over your limit ($" + cfg.authority.toLocaleString("en-US") + ")" : "Bank account changed: a callback by a second person is needed";
     const outside: ShownChange[] = [{ label: "Approved outside the packet", from: why, to: "Voided. Approve it in the packet" }];
     const done = await withLock(deps.kv, k.lock(key), 30000, async () => voidApproval(deps, key, ref.hash, live.hashed.hash, outside, needsPhone));
     if (done.ok && done.value) return { state: "VOIDED", changes: outside, status: WAITING };
@@ -289,7 +330,7 @@ export async function checkBeforePaid(deps: Deps, cfg: SaaConfig, key: string): 
   if (firstSight && ref.via !== "packet") {
     const earlier = await deps.kv.get<VoidRecord>(k.void(key));
     if (live.amount > cfg.authority) return { ok: false, message: "This was approved outside the approval packet and is over the approver's limit. Open the approval packet and approve it there." };
-    if (earlier !== undefined && (earlier.bankChanged ?? bankAccountChanged(earlier.changes))) return { ok: false, message: "The vendor's bank account changed, so this needs a new approval from the approval packet, with the phone check." };
+    if (earlier !== undefined && (earlier.bankChanged ?? bankAccountChanged(earlier.changes))) return { ok: false, message: "The vendor's bank account changed, so this needs a callback to the vendor by a second person and a new approval from the approval packet." };
   }
   if (live.hashed.hash === ref.hash) return { ok: true };
   return { ok: false, message: refusalMessage(humanDiff(ref.snapshot, live.hashed.snapshot)) };

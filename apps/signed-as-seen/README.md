@@ -8,7 +8,7 @@ You approve a $4,800 laptop order from a vendor you have used for years. Before 
 
 The FBI's 2025 Internet Crime Report lists $3,046,598,558 in reported losses from business email compromise, a scam aimed at companies that pay suppliers (page 26; the exact quote is in docs/CLAIMS.md).
 
-Doesn't Jira already lock approved requests? It does, but only after you approve. It cannot stop an edit made while you are reading, and it cannot see the vendor's bank account in Assets, Jira's asset list. Payments teams confirm bank changes by calling the vendor. Keep doing that. Signed As Seen protects the other signature, the manager's: their yes never outlives a change they didn't see.
+Doesn't Jira already lock approved requests? It does, but only after you approve. It cannot stop an edit made while you are reading, and it cannot see the vendor's bank account in Assets, Jira's asset list. Payments teams confirm bank changes by calling the vendor. Signed As Seen makes that call a step the new approval waits for. Signed As Seen protects the other signature, the manager's: their yes never outlives a change they didn't see.
 
 ![The approval packet for request FIN-1 refuses the approval: a red "Changed while you were reading" panel shows the amount went from $4,800 to $48,000 and says nothing was recorded.](docs/img/hero.png)
 
@@ -30,6 +30,6 @@ To check an exported receipt file offline, run `node scripts/verify-receipt.mjs 
 - Bank accounts are stored only as a keyed hash plus the last 4 digits, on both the Assets path and the Vendor list path.
 - Data is in Forge storage. No external services, no AI.
 - Measured on six ways a request can change after you looked: Jira's lock stops three of them. Signed As Seen catches two of those three in the browser and the third provisionally. See docs/LOCK_MATRIX.md and docs/CLAIMS.md.
-- "Mark paid" is refused if the approval no longer matches what the approver saw (a workflow validator the demo setup attaches itself). After a change, the person who made it cannot give the new approval, and after a bank account change the approver ticks that they phoned the vendor on a number we already had.
+- "Mark paid" is refused if the approval no longer matches what the approver saw (a workflow validator the demo setup attaches itself). After a change, the person who made it cannot give the new approval, and after a bank account change Approve stays off until a colleague records a callback to the vendor on a number already on file. The person who changed the account cannot record it, the person who records it cannot approve, and any edit after it cancels it.
 - Your own project: the admin page has **Use an existing project**. Pick a service project and its amount, vendor, cost centre and approver fields, then add vendors to the app's own list (bank accounts stored as a hash plus the last 4 digits). The workflow needs the two statuses and the Void approval step named on that page, and the paid gate validator on your pay step. Nothing in the project is changed or deleted.
 - Not built yet: attachments.

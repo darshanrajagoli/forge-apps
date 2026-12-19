@@ -1,6 +1,6 @@
 import ResolverModule from "@forge/resolver";
 import { configOptionsAsAdmin, configureAsAdmin, addVendorAsAdmin, isAdmin } from "../app/configure.js";
-import { decide, getPacket, refresh } from "../app/guard.js";
+import { decide, getPacket, recordCallback, refresh } from "../app/guard.js";
 import { loadConfig, readLocalVendors, setLocalBank } from "../app/live.js";
 import { forgeDeps } from "../app/platform.js";
 import type { Deps } from "../app/platform.js";
@@ -43,7 +43,17 @@ resolver.define("saa.decide", async (req: Req) => {
   if (cfg === undefined || await untracked(deps, key)) return { ok: false, code: "UNTRACKED", message: "Not tracked." };
   const p = req.payload ?? {};
   const decision = p.decision === "decline" ? "decline" : "approve";
-  return decide(deps, cfg, key, { decision, hash: String(p.hash ?? ""), justification: String(p.justification ?? ""), phoneCheck: p.phoneCheck === true }, req.context.accountId ?? "");
+  return decide(deps, cfg, key, { decision, hash: String(p.hash ?? ""), justification: String(p.justification ?? "") }, req.context.accountId ?? "");
+});
+
+/** A second person records that they phoned the vendor on a number already on file. Not the approver, not whoever changed the bank account. */
+resolver.define("saa.callback", async (req: Req) => {
+  const deps = forgeDeps();
+  const key = await keyOf(deps, req);
+  const cfg = await loadConfig(deps);
+  if (cfg === undefined || await untracked(deps, key)) return { ok: false, code: "UNTRACKED", message: "Not tracked." };
+  const p = req.payload ?? {};
+  return recordCallback(deps, cfg, key, { hash: String(p.hash ?? ""), contact: String(p.contact ?? ""), onFile: p.onFile === true }, req.context.accountId ?? "");
 });
 
 resolver.define("saa.refresh", async (req: Req) => {

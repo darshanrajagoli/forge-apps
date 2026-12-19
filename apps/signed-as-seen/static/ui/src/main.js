@@ -30,7 +30,7 @@ function diffList(changes) {
 }
 
 // ---------------------------------------------------------------- packet panel
-const state = { packet: null, stale: null, note: "", busy: false, justification: "", phone: false };
+const state = { packet: null, stale: null, note: "", busy: false, justification: "", contact: "", onFile: false, cbNote: "" };
 const watcher = createWatcher({ doc: document, invoke: (n) => call(n), getShown: () => state.packet, reload: () => loadPacket(), now: () => performance.now(), setTimer: (fn, ms) => setInterval(fn, ms), clearTimer: (t) => clearInterval(t) });
 globalThis.addEventListener("focus", () => watcher.onVisible());
 
@@ -90,6 +90,8 @@ function renderPacket() {
   if (notes.length) parts.push(h("div", { class: "banner amber" }, h("strong", {}, "Worth a look"), h("ul", { class: "diff" }, notes.map((n) => h("li", {}, n)))));
   if (p.overLimit) parts.push(h("div", { class: "banner amber" }, `Exceeds your limit ($${p.authority.toLocaleString("en-US")}). You can decline, not approve.`));
 
+  const re0 = p.reapproval;
+  if (p.status === "Waiting for approval" && re0 && re0.bankChanged) parts.push(callbackSection(p, re0));
   if (p.status === "Waiting for approval") {
     if (p.canDecide) {
       const why = h("textarea", { id: "why", "aria-label": "Why are you deciding this?", placeholder: "Why? (at least 10 characters)", oninput: (e) => { state.justification = e.target.value; update(); } });
@@ -97,27 +99,68 @@ function renderPacket() {
       const approve = h("button", { class: "primary", id: "approve", onclick: () => decide("approve") }, "Approve");
       const decline = h("button", { class: "danger", id: "decline", onclick: () => decide("decline") }, "Decline");
       const re = p.reapproval;
-      const needPhone = Boolean(re && re.bankChanged);
+      const needCallback = Boolean(re && re.bankChanged && !re.callback);
       const blocked = re && re.blockedReason ? re.blockedReason : "";
-      const update = () => { const ok = state.justification.trim().length >= 10 && !state.busy; approve.disabled = !ok || p.overLimit || Boolean(blocked) || (needPhone && !state.phone); decline.disabled = !ok; };
+      const update = () => { const ok = state.justification.trim().length >= 10 && !state.busy; approve.disabled = !ok || p.overLimit || Boolean(blocked) || needCallback; decline.disabled = !ok; };
       update();
-      const phone = needPhone ? h("label", { class: "check", for: "phone" }, h("input", { type: "checkbox", id: "phone", checked: state.phone, onchange: (e) => { state.phone = e.target.checked; update(); } }), " I confirmed the new account by calling the vendor on a number we already had, not one from the email.") : null;
       if (blocked) parts.push(h("div", { class: "banner amber", role: "status" }, blocked));
-      parts.push(h("label", { for: "why" }, "Your reason"), why, phone, h("div", { class: "actions" }, approve, decline));
+      parts.push(h("label", { for: "why" }, "Your reason"), why, h("div", { class: "actions" }, approve, decline));
       if (state.note) parts.push(h("div", { class: "banner red", role: "alert" }, state.note));
     } else {
       parts.push(h("p", { class: "muted" }, p.cannotDecideReason || ""));
     }
   }
   if (p.status === "Ready to pay" || p.status === "Waiting for approval") parts.push(h("div", { class: "live" }, h("span", { class: "dot" }), "Watching this request while the tab is open"));
-  const shownHistory = (p.receipts || []).filter((r) => ["APPROVED", "DECLINED", "VOID", "STALE_REJECTED"].includes(r.event));
+  const shownHistory = (p.receipts || []).filter((r) => ["APPROVED", "DECLINED", "VOID", "STALE_REJECTED", "CALLBACK_VERIFIED"].includes(r.event));
   if (shownHistory.length) {
-    const names = { APPROVED: "Approved", DECLINED: "Declined", VOID: "Approval voided", STALE_REJECTED: "Click refused, the request had changed" };
-    parts.push(h("h2", {}, "History"), h("ul", { class: "diff" }, shownHistory.map((r) => h("li", {}, `${names[r.event]}`, r.note ? ` ("${r.note}")` : "", r.phoneChecked ? " Phoned the vendor on a number we already had." : ""))));
+    const names = { APPROVED: "Approved", DECLINED: "Declined", VOID: "Approval voided", STALE_REJECTED: "Click refused, the request had changed", CALLBACK_VERIFIED: "Vendor called back on a number on file" };
+    parts.push(h("h2", {}, "History"), h("ul", { class: "diff" }, shownHistory.map((r) => h("li", {}, `${names[r.event]}`, r.note ? ` ("${r.note}")` : "", r.callbackChecked ? " A colleague had already called the vendor back." : "", r.phoneChecked ? " Phoned the vendor on a number we already had." : ""))));
   }
   if (mode === "page") parts.push(h("div", { id: "vendors" }));
   mount(parts);
   if (mode === "page") renderVendors();
+}
+
+/** After a bank change: a colleague who is neither the approver nor the person who changed the account phones the vendor and records it. */
+function callbackSection(p, re) {
+  const box = [h("h2", {}, "Callback to the vendor")];
+  if (re.callback) {
+    const who = re.callback.byYou ? "You recorded it, so a colleague has to approve." : "Recorded by a colleague who did not change the account.";
+    box.push(h("div", { class: "banner green", role: "status" }, h("strong", {}, "Callback recorded"), `${re.callback.contact} confirmed the new account on a number already on file. ${who}`));
+    return h("div", { id: "callback" }, box);
+  }
+  if (re.youChangedBank) {
+    box.push(h("div", { class: "banner amber", role: "status" }, "You changed the vendor's bank account, so a colleague has to call the vendor back."));
+    return h("div", { id: "callback" }, box);
+  }
+  box.push(h("p", { class: "muted" }, "The bank account changed, so nobody can approve until a colleague phones the vendor on a number already on file and records it here. That colleague cannot be the approver, or the person who changed the account."));
+  const contact = h("input", { type: "text", id: "cb-contact", autocomplete: "off", placeholder: "Name and role at the vendor", oninput: (e) => { state.contact = e.target.value; sync(); } });
+  contact.value = state.contact;
+  const onFile = h("input", { type: "checkbox", id: "cb-onfile", checked: state.onFile, onchange: (e) => { state.onFile = e.target.checked; sync(); } });
+  const save = h("button", { class: "primary", id: "cb-save", onclick: () => recordCallback() }, "Record callback");
+  function sync() { save.disabled = state.busy || !state.onFile || state.contact.trim().length < 3; }
+  sync();
+  box.push(h("label", { for: "cb-contact" }, "Who at the vendor confirmed it?"), contact,
+    h("label", { class: "check", for: "cb-onfile" }, onFile, " I called a number we had on file before this change, not one from an email or this request."),
+    h("div", { class: "actions" }, save));
+  if (state.cbNote) box.push(h("div", { class: "banner red", role: "alert" }, state.cbNote));
+  return h("div", { id: "callback" }, box);
+}
+
+async function recordCallback() {
+  state.busy = true; state.cbNote = "";
+  root.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+  try {
+    const r = await call("saa.callback", { hash: state.packet.hash, contact: state.contact, onFile: state.onFile });
+    state.busy = false;
+    if (r.ok) { state.contact = ""; state.onFile = false; await loadPacket(); return; }
+    state.cbNote = r.message || "That did not work.";
+    renderPacket();
+  } catch {
+    state.busy = false;
+    state.cbNote = "The callback was not recorded. Try again.";
+    renderPacket();
+  }
 }
 
 let vendorNote = "";
@@ -159,9 +202,9 @@ async function decide(decision) {
   const buttons = root.querySelectorAll("button");
   buttons.forEach((b) => { b.disabled = true; });
   try {
-    const r = await call("saa.decide", { decision, hash: state.packet.hash, justification: state.justification, phoneCheck: state.phone });
+    const r = await call("saa.decide", { decision, hash: state.packet.hash, justification: state.justification });
     state.busy = false;
-    if (r.ok) { state.justification = ""; state.phone = false; await loadPacket(); return; }
+    if (r.ok) { state.justification = ""; await loadPacket(); return; }
     if (r.code === "STALE") { state.stale = r.changes && r.changes.length ? r.changes : [{ label: "Request", from: "what you saw", to: "what it is now" }]; renderPacket(); return; }
     state.note = r.message || "That did not work.";
     renderPacket();

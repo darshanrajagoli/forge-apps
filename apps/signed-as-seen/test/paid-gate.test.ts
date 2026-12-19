@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fixedClock, memoryKv } from "@forge-core/core-common";
-import { decide, getPacket, refresh } from "../src/app/guard.js";
+import { decide, getPacket, recordCallback, refresh } from "../src/app/guard.js";
 import type { SaaConfig } from "../src/app/live.js";
 import { setLocalBank } from "../src/app/live.js";
 import type { Deps, Http } from "../src/app/platform.js";
@@ -144,7 +144,7 @@ describe("attaching the gate in the demo setup", () => {
   });
 });
 
-describe("a new approval needs a different person and a phone check", () => {
+describe("a new approval needs a different person and a callback by a second person", () => {
   it("bars the person who changed the amount from approving the new request", async () => {
     const { s, d } = await approvedOnce();
     s.amount = 4900;
@@ -160,7 +160,7 @@ describe("a new approval needs a different person and a phone check", () => {
     expect(await decide(d, cfg, "FIN-1", { decision: "approve", hash: other.hash, justification: "checked the new amount" }, "carol")).toEqual({ ok: true, state: "VERIFIED" });
   });
 
-  it("asks for the phone check after a bank change and keeps the tick with the approval", async () => {
+  it("after a bank change, nobody approves until a second person records a callback, and that person cannot approve", async () => {
     const { s, d } = await approvedOnce();
     s.bank = "00119902";
     s.changelog.push({ created: LATER, author: { accountId: "mallory" }, items: [{ fieldId: "other" }] });
@@ -168,15 +168,49 @@ describe("a new approval needs a different person and a phone check", () => {
     const p = await getPacket(d, cfg, "FIN-1", "carol");
     if (!p.ok) throw new Error("packet");
     expect(p.reapproval?.bankChanged).toBe(true);
-    const refused = await decide(d, cfg, "FIN-1", { decision: "approve", hash: p.hash, justification: "bank looks right" }, "carol");
-    expect(refused).toMatchObject({ ok: false, code: "PHONE_CHECK" });
-    expect(await decide(d, cfg, "FIN-1", { decision: "approve", hash: p.hash, justification: "bank looks right", phoneCheck: true }, "carol")).toEqual({ ok: true, state: "VERIFIED" });
+    expect(p.reapproval?.callback).toBeUndefined();
+    expect(await decide(d, cfg, "FIN-1", { decision: "approve", hash: p.hash, justification: "bank looks right" }, "carol")).toMatchObject({ ok: false, code: "CALLBACK_NEEDED" });
+    expect(await recordCallback(d, cfg, "FIN-1", { hash: p.hash, contact: "Ana, AP lead", onFile: false }, "dave")).toMatchObject({ ok: false, code: "ON_FILE" });
+    expect(await recordCallback(d, cfg, "FIN-1", { hash: p.hash, contact: "Ana, AP lead", onFile: true }, "carol")).toEqual({ ok: true });
+    const mine = await getPacket(d, cfg, "FIN-1", "carol");
+    if (!mine.ok) throw new Error("packet");
+    expect(mine.reapproval?.callback?.byYou).toBe(true);
+    expect(mine.reapproval?.blockedReason).toContain("someone else has to approve");
+    expect(await decide(d, cfg, "FIN-1", { decision: "approve", hash: p.hash, justification: "bank looks right" }, "carol")).toMatchObject({ ok: false, code: "CALLBACK_SELF" });
+    expect(await recordCallback(d, cfg, "FIN-1", { hash: p.hash, contact: "Ana, AP lead", onFile: true }, "dave")).toEqual({ ok: true });
+    expect(await decide(d, cfg, "FIN-1", { decision: "approve", hash: p.hash, justification: "bank looks right" }, "carol")).toEqual({ ok: true, state: "VERIFIED" });
     const after = await getPacket(d, cfg, "FIN-1", "carol");
     if (!after.ok) throw new Error("packet");
-    expect(after.receipts.filter((r) => r.event === "APPROVED").at(-1)?.phoneChecked).toBe(true);
+    expect(after.receipts.filter((r) => r.event === "APPROVED").at(-1)?.callbackChecked).toBe(true);
+    expect(after.receipts.some((r) => r.event === "CALLBACK_VERIFIED" && r.note === "Ana, AP lead")).toBe(true);
+    expect(await d.kv.get("saa:callback:FIN-1")).toBeUndefined();
   });
 
-  it("a native Approve click after a bank change is voided, so the phone check cannot be skipped", async () => {
+  it("a callback goes stale if the request changes after it was recorded", async () => {
+    const { s, d } = await approvedOnce();
+    s.bank = "00119902";
+    await refresh(d, cfg, "FIN-1");
+    const p = await getPacket(d, cfg, "FIN-1", "dave");
+    if (!p.ok) throw new Error("packet");
+    expect(await recordCallback(d, cfg, "FIN-1", { hash: p.hash, contact: "Ana, AP lead", onFile: true }, "dave")).toEqual({ ok: true });
+    s.amount = 4900;
+    const q = await getPacket(d, cfg, "FIN-1", "carol");
+    if (!q.ok) throw new Error("packet");
+    expect(q.reapproval?.callback).toBeUndefined();
+    expect(await decide(d, cfg, "FIN-1", { decision: "approve", hash: q.hash, justification: "bank looks right" }, "carol")).toMatchObject({ ok: false, code: "CALLBACK_NEEDED" });
+  });
+
+  it("refuses a callback when no bank change is waiting, or the packet is out of date", async () => {
+    const { s, d } = await approvedOnce();
+    s.amount = 4900;
+    await refresh(d, cfg, "FIN-1");
+    const p = await getPacket(d, cfg, "FIN-1", "dave");
+    if (!p.ok) throw new Error("packet");
+    expect(await recordCallback(d, cfg, "FIN-1", { hash: p.hash, contact: "Ana", onFile: true }, "dave")).toMatchObject({ ok: false, code: "NOT_NEEDED" });
+    expect(await recordCallback(d, cfg, "FIN-1", { hash: "old", contact: "Ana", onFile: true }, "dave")).toMatchObject({ ok: false, code: "STALE" });
+  });
+
+  it("a native Approve click after a bank change is voided, so the callback cannot be skipped", async () => {
     const { s, d } = await approvedOnce();
     s.bank = "00119902";
     await refresh(d, cfg, "FIN-1");
@@ -204,6 +238,8 @@ describe("a new approval needs a different person and a phone check", () => {
     const dana = await getPacket(d, local, "FIN-1", "dana");
     if (!dana.ok) throw new Error("packet");
     expect(dana.reapproval?.blockedReason).toContain("vendor's bank account");
+    expect(dana.reapproval?.youChangedBank).toBe(true);
+    expect(await recordCallback(d, local, "FIN-1", { hash: dana.hash, contact: "Ana, AP lead", onFile: true }, "dana")).toMatchObject({ ok: false, code: "SAME_PERSON" });
     expect(s.status).toBe("Waiting for approval");
   });
 });
