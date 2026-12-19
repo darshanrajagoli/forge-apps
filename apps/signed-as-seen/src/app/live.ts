@@ -89,6 +89,8 @@ export interface LiveRead {
   costCentre: string;
   /** Assets object id of the vendor, used to read who last changed it. Not shown to the approver. */
   vendorObjectId?: string;
+  /** Keyed hash of the vendor's bank account, used to check a payment file. Never sent to the browser. */
+  bankHmac?: string;
 }
 
 interface AssetValue { objectTypeAttributeId: string; objectAttributeValues: { value?: string }[] }
@@ -108,11 +110,13 @@ export async function readLive(deps: Deps, cfg: SaaConfig, issueKey: string): Pr
 
   let vendor: LiveRead["vendor"] = null;
   let vendorObjectId: string | undefined;
+  let bankHmac: string | undefined;
   const assets: NonNullable<SnapshotInput["assets"]> = [];
   if (vendorKey.length > 0 && cfg.vendorMode === "local") {
     const local = (await readLocalVendors(deps))[vendorKey];
     if (local !== undefined) {
       vendor = { key: vendorKey, name: local.name, bankMask: `••${local.bankLast4}`, vendorId: local.vendorId, terms: local.terms };
+      bankHmac = local.bankHmac;
       assets.push({ objectKey: vendorKey, attrs: {
         "Legal name": { value: local.name },
         "Vendor ID": { value: local.vendorId },
@@ -128,6 +132,7 @@ export async function readLive(deps: Deps, cfg: SaaConfig, issueKey: string): Pr
       if (object.id !== undefined) vendorObjectId = String(object.id);
       const val = (id: string): string => object.attributes?.find((a) => String(a.objectTypeAttributeId) === id)?.objectAttributeValues[0]?.value ?? "";
       const bank = val(cfg.attrs.bank);
+      bankHmac = hashBank(await installKey(deps), bank.replace(/\s+/gu, "")).bankHmac;
       vendor = { key: vendorKey, name: val(cfg.attrs.name), bankMask: `••${bank.slice(-4)}`, vendorId: val(cfg.attrs.vendorId), terms: val(cfg.attrs.terms) };
       assets.push({ objectKey: vendorKey, attrs: {
         "Legal name": { value: vendor.name },
@@ -153,6 +158,7 @@ export async function readLive(deps: Deps, cfg: SaaConfig, issueKey: string): Pr
   return {
     hashed, status, amount, vendor, summary, costCentre,
     ...(vendorObjectId === undefined ? {} : { vendorObjectId }),
+    ...(bankHmac === undefined ? {} : { bankHmac }),
     attachments: attachments.map((a) => ({ name: a.name, size: a.size })),
     fields: [
       { label: "Request", value: summary },

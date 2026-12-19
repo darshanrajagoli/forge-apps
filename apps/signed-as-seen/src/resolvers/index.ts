@@ -2,6 +2,7 @@ import ResolverModule from "@forge/resolver";
 import { configOptionsAsAdmin, configureAsAdmin, addVendorAsAdmin, isAdmin } from "../app/configure.js";
 import { decide, getPacket, recordCallback, refresh } from "../app/guard.js";
 import { loadConfig, readLocalVendors, setLocalBank } from "../app/live.js";
+import { checkPayFile } from "../app/payfile.js";
 import { forgeDeps } from "../app/platform.js";
 import type { Deps } from "../app/platform.js";
 import { seedReset, seedStatus, seedStep } from "../app/seed.js";
@@ -111,6 +112,15 @@ resolver.define("saa.vendors.save", async (req: Req) => {
   if (!/^[0-9A-Za-z-]{6,34}$/u.test(bank)) return { ok: false, message: "Enter the new account number (6 to 34 letters or digits)." };
   if (!(await setLocalBank(deps, key, bank, req.context.accountId))) return { ok: false, message: "Unknown vendor." };
   return { ok: true };
+});
+
+/** Check a payment file against what was approved, before it goes to the bank. Read-only; account numbers are hashed in memory and never kept. */
+resolver.define("saa.payfile", async (req: Req) => {
+  const deps = forgeDeps();
+  if (!(await isAdmin(deps))) return { ok: false, message: "Only a Jira site admin can check a payment file." };
+  const cfg = await loadConfig(deps);
+  if (cfg === undefined) return { ok: false, message: "Set up the demo site or choose a project first." };
+  return checkPayFile(deps, cfg, String(req.payload?.text ?? ""));
 });
 
 resolver.define("saa.vendors.add", async (req: Req) => addVendorAsAdmin(forgeDeps(), req.payload));

@@ -56,3 +56,9 @@ details.more { margin-top: var(--ds-space-200, 16px); color: var(--ds-text-subtl
 details.more summary { cursor: pointer; }
 label.check { display: flex; gap: var(--ds-space-100, 8px); align-items: flex-start; font-weight: 400; }
 label.check input { margin-top: 3px; }
+#payfile { margin-top: var(--ds-space-400, 32px); }
+.pf { max-width: 720px; }
+.pf td { vertical-align: top; }
+.lozenge { display: inline-block; padding: 0 var(--ds-space-050, 4px); border-radius: 3px; font: 600 11px/16px var(--f-body); text-transform: uppercase; }
+.lozenge.green { background: var(--ds-background-success, #dcfff1); color: var(--ds-text-success, #216e4e); }
+.lozenge.red { background: var(--ds-background-danger, #ffeceb); color: var(--ds-text-danger, #ae2e24); }

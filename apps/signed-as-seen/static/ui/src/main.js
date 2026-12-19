@@ -219,6 +219,32 @@ async function decide(decision) {
 async function renderAdmin() {
   const ok = await renderAdminMain();
   if (ok) await renderProjectSection();
+  if (ok) renderPayFile();
+}
+
+// ---------------------------------------------------------------- payment file check
+function renderPayFile() {
+  const box = h("div", { id: "payfile" });
+  root.append(box);
+  const input = h("textarea", { id: "pf-text", rows: "5", "aria-label": "Payment file", placeholder: "FIN-1, 4800, 00114417\nFIN-2, 48000, 00119902" });
+  const out = h("div", { role: "status" });
+  const run = h("button", { class: "primary", id: "pf-check", onclick: async () => {
+    run.disabled = true; out.replaceChildren(h("p", { class: "muted" }, "Checking each payment against its approval..."));
+    let r;
+    try { r = await invoke("saa.payfile", { text: input.value }); } catch { r = { ok: false, message: "Could not check the file. Try again." }; }
+    run.disabled = false;
+    if (!r.ok) { out.replaceChildren(errorBox(r.message)); return; }
+    const money = (n) => `$${Number(n).toLocaleString("en-US")}`;
+    const summary = r.hold === 0
+      ? h("div", { class: "banner green" }, h("strong", {}, `All ${r.pay} payments match their approvals`), `${money(r.payTotal)} can go to the bank.`)
+      : h("div", { class: "banner red", role: "alert" }, h("strong", {}, `Hold ${r.hold} of ${r.pay + r.hold} payments`), `${money(r.holdTotal)} does not match what was approved. Take these lines out before the file goes to the bank.`);
+    const table = h("table", { class: "pf" }, h("thead", {}, h("tr", {}, h("th", {}, "Line"), h("th", {}, "Request"), h("th", {}, "Result"), h("th", {}, "Why"))),
+      h("tbody", {}, ...r.rows.map((x) => h("tr", {}, h("td", {}, String(x.line)), h("td", {}, x.key || "-"), h("td", {}, h("span", { class: x.pay ? "lozenge green" : "lozenge red" }, x.pay ? "Pay" : "Hold")), h("td", {}, x.reason)))));
+    out.replaceChildren(summary, table);
+  } }, "Check payment file");
+  box.append(h("h2", {}, "Check a payment file before it goes to the bank"),
+    h("p", { class: "muted" }, "Paste the payment file, one line per payment: request key, amount, account number. Each line is cleared only if the request is approved, the approval still matches what the approver saw, and the line pays that exact amount to that exact account. Nothing is saved, and account numbers are not kept."),
+    h("label", { for: "pf-text" }, "Payment file"), input, h("div", { class: "actions" }, run), out);
 }
 
 let projectNote = "";
